@@ -7,6 +7,17 @@ versioned JSON objects; ordinary scalar cells keep their JSON representations.
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 import math
+import re
+
+
+_DECIMAL_TEXT = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+_DATE_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_DATETIME_TEXT = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,6})?"
+    r"(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]"
+    r"(?::[0-5][0-9](?:\.[0-9]{1,6})?)?)?"
+)
 
 
 class SerializationError(ValueError):
@@ -44,13 +55,13 @@ def decode_value(value):
         raise SerializationError("Invalid typed result value")
     kind, text = value["$ddb_type"], value["value"]
     try:
-        if kind == "decimal/v1":
+        if kind == "decimal/v1" and _DECIMAL_TEXT.fullmatch(text):
             result = Decimal(text)
             if result.is_finite():
                 return result
-        elif kind == "datetime/v1":
+        elif kind == "datetime/v1" and _DATETIME_TEXT.fullmatch(text):
             return datetime.fromisoformat(text)
-        elif kind == "date/v1":
+        elif kind == "date/v1" and _DATE_TEXT.fullmatch(text):
             return date.fromisoformat(text)
     except (ValueError, InvalidOperation, OverflowError):
         pass

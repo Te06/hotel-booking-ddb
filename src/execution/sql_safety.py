@@ -29,7 +29,7 @@ ALLOWED_NODES = {
     exp.Select, exp.From, exp.Table, exp.TableAlias, exp.Identifier, exp.Column,
     exp.Star, exp.Alias, exp.Join, exp.Where, exp.And, exp.Or, exp.Not,
     exp.EQ, exp.NEQ, exp.GT, exp.GTE, exp.LT, exp.LTE, exp.Is, exp.Null,
-    exp.Paren, exp.Literal, exp.Placeholder, exp.Neg, exp.In,
+    exp.Paren, exp.Literal, exp.Placeholder, exp.Neg, exp.In, exp.Subquery,
 }
 
 
@@ -90,8 +90,18 @@ def validate_local_task(task, current_site, username):
     tree = statements[0]
     if any(type(node) not in ALLOWED_NODES for node in tree.walk()):
         _deny()
-    if tree.args.get("from_") is None:
-        _deny()
+    for select in tree.find_all(exp.Select):
+        if select.args.get("from_") is None:
+            _deny()
+    for subquery in tree.find_all(exp.Subquery):
+        # The official planner compiles single-site projection, selection and
+        # joins into nested FROM/JOIN SELECTs. Predicate/scalar subqueries and
+        # CTEs remain outside the permitted scope. Every nested node and base
+        # table is checked by the same allowlists below.
+        if (not isinstance(subquery.parent, (exp.From, exp.Join))
+                or not isinstance(subquery.this, exp.Select)
+                or not subquery.alias):
+            _deny()
     referenced = set()
     for table in tree.find_all(exp.Table):
         name = _identifier(table.this)

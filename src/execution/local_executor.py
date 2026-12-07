@@ -12,6 +12,13 @@ from src.execution.result_serialization import SerializationError, encode_result
 from src.execution.sql_safety import TaskValidationError, validate_local_task
 
 
+_SUPPORTED_ORACLE_TYPES = {
+    oracledb.DB_TYPE_NUMBER, oracledb.DB_TYPE_BINARY_FLOAT, oracledb.DB_TYPE_BINARY_DOUBLE,
+    oracledb.DB_TYPE_VARCHAR, oracledb.DB_TYPE_NVARCHAR, oracledb.DB_TYPE_CHAR,
+    oracledb.DB_TYPE_NCHAR, oracledb.DB_TYPE_DATE, oracledb.DB_TYPE_TIMESTAMP,
+}
+
+
 class LocalQueryExecutor:
     def __init__(self, connector, *, batch_size=1000):
         if type(batch_size) is not int or not 1 <= batch_size <= 100000:
@@ -41,10 +48,10 @@ class LocalQueryExecutor:
                         raise SerializationError("Missing result column metadata")
                     for column in description:
                         kind = column[1] if len(column) > 1 else None
-                        # Python datetime cannot retain Oracle nanoseconds or
-                        # all Oracle time-zone semantics. Fail rather than round.
-                        if kind in (oracledb.DB_TYPE_TIMESTAMP_TZ, oracledb.DB_TYPE_TIMESTAMP_LTZ):
-                            raise SerializationError("Oracle time-zone timestamp requires a lossless driver strategy")
+                        if len(column) > 1 and kind not in _SUPPORTED_ORACLE_TYPES:
+                            raise SerializationError("Unsupported Oracle result column type")
+                        # TZ/LTZ types are outside the allowlist above. Plain
+                        # timestamps must not lose nanoseconds in Python datetime.
                         if kind == oracledb.DB_TYPE_TIMESTAMP:
                             digits = column[4:6]
                             if len(digits) != 2 or any(type(value) is not int or not 0 <= value <= 6 for value in digits):
