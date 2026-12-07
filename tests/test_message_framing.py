@@ -109,3 +109,17 @@ def test_invalid_json():
 
         with pytest.raises(ValueError):
             receive_message(receiver)
+
+
+@pytest.mark.parametrize("payload", [
+    b'{"sender_site":2,"sender_site":3}',
+    b'{"payload":{"x":1,"x":2}}',
+    b'{"value":1e999}', b'{"value":-1e999}',
+])
+def test_ambiguous_or_nonfinite_json_rejected(payload):
+    sender, receiver = socket.socketpair()
+    with sender, receiver:
+        receiver.settimeout(1)
+        sender.sendall(struct.pack("!I", len(payload)) + payload)
+        with pytest.raises(ValueError):
+            receive_message(receiver)

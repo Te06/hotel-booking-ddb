@@ -1,4 +1,5 @@
 import json
+import math
 import struct
 
 HEADER_SIZE = 4
@@ -51,6 +52,22 @@ def _reject_constant(value):
     raise ValueError(f"Invalid JSON constant: {value}")
 
 
+def _finite_float(value):
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError("JSON number exceeds finite float range")
+    return result
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON field: {key}")
+        result[key] = value
+    return result
+
+
 def receive_message(
     sock,
     max_message_bytes=DEFAULT_MAX_MESSAGE_BYTES
@@ -65,7 +82,9 @@ def receive_message(
 
     message = json.loads(
         payload.decode("utf-8"),
-        parse_constant=_reject_constant
+        parse_constant=_reject_constant,
+        parse_float=_finite_float,
+        object_pairs_hook=_unique_object
     )
 
     if not isinstance(message, dict):
