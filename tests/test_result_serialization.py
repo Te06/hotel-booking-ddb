@@ -33,20 +33,20 @@ def test_lossless_value_roundtrip(value):
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), Decimal("NaN"), Decimal("Infinity"),
-    b"bytes", object(), {"$ddb_type": "decimal/v1", "value": "1"}, [1], "\ud800"])
+    b"bytes", object(), {"*type*": "decimal", "value": "1"}, {1: "bad"}, "\ud800"])
 def test_unsupported_value_rejected(value):
     with pytest.raises(SerializationError):
         encode_value(value)
 
 
 @pytest.mark.parametrize("value", [
-    {"$ddb_type": "unknown/v1", "value": "1"},
-    {"$ddb_type": "decimal/v1", "value": "NaN"},
-    {"$ddb_type": "date/v1", "value": "2026-99-01"},
-    {"$ddb_type": "datetime/v1", "value": "bad"},
-    {"$ddb_type": "decimal/v1", "value": 1},
-    {"$ddb_type": "decimal/v1", "value": "1", "extra": 1},
-    {}, [], float("nan"),
+    {"*type*": "unknown/v1", "value": "1"},
+    {"*type*": "decimal", "value": "NaN"},
+    {"*type*": "date", "value": "2026-99-01"},
+    {"*type*": "datetime", "value": "bad"},
+    {"*type*": "decimal", "value": 1},
+    {"*type*": "decimal", "value": "1", "extra": 1},
+    {"*type*": None}, {"*type*": []}, float("nan"),
 ])
 def test_malformed_wire_value_rejected(value):
     with pytest.raises(SerializationError):
@@ -74,7 +74,7 @@ def test_empty_and_error_results_roundtrip():
     assert decode_result(encode_result(result([]))) == result([])
     failed = {"task_id": "t1", "site_id": 3, "status": "ERROR",
               "error_code": "DB_EXECUTION_ERROR", "error_message": "Oracle query execution failed"}
-    assert decode_result(encode_result(failed)) == failed
+    assert decode_result(encode_result(failed)) == {**failed, "error_code": "SQL_EXECUTION_ERROR"}
 
 
 @pytest.mark.parametrize("change", [

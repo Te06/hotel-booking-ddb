@@ -1,4 +1,4 @@
-"""Candidate lossless scalar codec. Requires team agreement before N5 wire use.
+"""Official Contract 1.1 data codec; used only at the network boundary.
 
 The task-result envelope is unchanged. Only Decimal/date/datetime cells use
 versioned JSON objects; ordinary scalar cells keep their JSON representations.
@@ -8,6 +8,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 import math
 import re
+from src.execution.error_codes import wire_error_code
 
 
 _DECIMAL_TEXT = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
@@ -21,10 +22,16 @@ _DATETIME_TEXT = re.compile(
 
 
 class SerializationError(ValueError):
-    pass
+    error_code = "SERIALIZATION_ERROR"
 
 
 def encode_value(value):
+    if type(value) is list:
+        return [encode_value(item) for item in value]
+    if type(value) is dict:
+        if any(not isinstance(key, str) for key in value) or "*type*" in value:
+            raise SerializationError("Invalid ordinary data object")
+        return {key: encode_value(item) for key, item in value.items()}
     if value is None or type(value) in (int, bool):
         return value
     if type(value) is str:
@@ -36,36 +43,48 @@ def encode_value(value):
     if type(value) is float and math.isfinite(value):
         return value
     if isinstance(value, Decimal) and value.is_finite():
-        return {"$ddb_type": "decimal/v1", "value": str(value)}
+        return {"*type*": "decimal", "value": str(value)}
     if type(value) is datetime:
-        return {"$ddb_type": "datetime/v1", "value": value.isoformat(timespec="microseconds")}
+        return {"*type*": "datetime", "value": value.isoformat(timespec="microseconds")}
     if type(value) is date:
-        return {"$ddb_type": "date/v1", "value": value.isoformat()}
+        return {"*type*": "date", "value": value.isoformat()}
     raise SerializationError("Unsupported or nonfinite Oracle result value")
 
 
+class DeserializationError(SerializationError):
+    error_code = "DESERIALIZATION_ERROR"
+
+
 def decode_value(value):
+    if type(value) is list:
+        return [decode_value(item) for item in value]
+    if isinstance(value, dict) and any(key in value for key in ("$ddb_type", "__type__", "_type_")):
+        raise DeserializationError("Legacy typed objects are unsupported")
+    if isinstance(value, dict) and "*type*" not in value:
+        if any(not isinstance(key, str) for key in value):
+            raise DeserializationError("Invalid data object")
+        return {key: decode_value(item) for key, item in value.items()}
     if not isinstance(value, dict):
         if value is None or type(value) in (str, int, bool):
             return encode_value(value)
         if type(value) is float and math.isfinite(value):
             return value
-        raise SerializationError("Invalid wire result value")
-    if set(value) != {"$ddb_type", "value"} or not isinstance(value["value"], str):
-        raise SerializationError("Invalid typed result value")
-    kind, text = value["$ddb_type"], value["value"]
+        raise DeserializationError("Invalid wire result value")
+    if set(value) != {"*type*", "value"} or not isinstance(value["value"], str):
+        raise DeserializationError("Invalid typed result value")
+    kind, text = value["*type*"], value["value"]
     try:
-        if kind == "decimal/v1" and _DECIMAL_TEXT.fullmatch(text):
+        if kind == "decimal" and _DECIMAL_TEXT.fullmatch(text):
             result = Decimal(text)
             if result.is_finite():
                 return result
-        elif kind == "datetime/v1" and _DATETIME_TEXT.fullmatch(text):
+        elif kind == "datetime" and _DATETIME_TEXT.fullmatch(text):
             return datetime.fromisoformat(text)
-        elif kind == "date/v1" and _DATE_TEXT.fullmatch(text):
+        elif kind == "date" and _DATE_TEXT.fullmatch(text):
             return date.fromisoformat(text)
     except (ValueError, InvalidOperation, OverflowError):
         pass
-    raise SerializationError("Invalid typed result value")
+    raise DeserializationError("Invalid typed result value")
 
 
 def _validate_result(result):
@@ -104,8 +123,23 @@ def _convert_result(result, converter):
 
 
 def encode_result(result):
-    return _convert_result(result, encode_value)
+    encoded = _convert_result(result, encode_value)
+    if encoded["status"] == "ERROR":
+        encoded["error_code"] = wire_error_code(encoded["error_code"])
+    return encoded
 
 
 def decode_result(result):
     return _convert_result(result, decode_value)
+
+
+def encode_parameters(parameters):
+    if not isinstance(parameters, dict) or any(not isinstance(key, str) for key in parameters):
+        raise SerializationError("Invalid parameters")
+    return {key: encode_value(value) for key, value in parameters.items()}
+
+
+def decode_parameters(parameters):
+    if not isinstance(parameters, dict) or any(not isinstance(key, str) for key in parameters):
+        raise DeserializationError("Invalid parameters")
+    return {key: decode_value(value) for key, value in parameters.items()}

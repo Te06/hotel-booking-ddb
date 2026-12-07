@@ -59,7 +59,7 @@ def test_vertical_join_and_metadata_alias_order(oracle_config, oracle_driver):
     oracle_driver.rows = [(1, Decimal("123.450000000000000000001"))]
     result = executor(oracle_config, oracle_driver).execute(request)
     assert result["columns"] == ["Id", "Rate"]
-    assert decode_result(result)["rows"] == [[1, Decimal("123.450000000000000000001")]]
+    assert result["rows"] == [[1, Decimal("123.450000000000000000001")]]
     assert "INNER JOIN" in oracle_driver.executions[1][0]
 
 
@@ -83,7 +83,7 @@ def test_null_unicode_decimal_and_temporal_values(oracle_config, oracle_driver):
     oracle_driver.rows = [values, values]
     result = executor(oracle_config, oracle_driver).execute(request)
     assert result["row_count"] == 2
-    assert decode_result(result)["rows"] == [list(values), list(values)]
+    assert result["rows"] == [list(values), list(values)]
 
 
 def test_large_results_fetch_all_batches_preserve_duplicates(oracle_config, oracle_driver):
@@ -185,7 +185,7 @@ def test_temporal_metadata_prevents_lossy_conversion(oracle_config, oracle_drive
     result = executor(oracle_config, oracle_driver).execute(task())
     if success:
         assert result["status"] == "SUCCESS"
-        assert decode_result(result)["rows"][0][0].microsecond == 123456
+        assert result["rows"][0][0].microsecond == 123456
     else:
         assert result["error_code"] == "SERIALIZATION_ERROR"
         assert not oracle_driver.fetch_sizes

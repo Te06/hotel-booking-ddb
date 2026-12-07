@@ -376,311 +376,36 @@ Cleanup failure converts an otherwise successful task into ERROR; if execution
 and cleanup both fail, the original execution error takes precedence. Driver
 messages, SQL text and connection details are not included in task errors.
 
-### Result codec and contract gap before N5
+### Official Contract 1.1
 
-The shared result contract specifies lossless serialization but does **not**
-yet define its encoding, and does not enumerate error codes. No shared contract
-has been edited. The following are local implementation choices requiring team
-agreement before remote SQL or result aggregation is enabled:
+Query Result and Communication contracts are approved. Protocol remains 1.0.
+LocalQueryExecutor returns native Python values, including Decimal and datetime.
+Use encode_result/decode_result and encode_parameters/decode_parameters only at
+network data boundaries. The literal key is "*type*", including both asterisks:
+`{"*type*":"decimal","value":"125.7500"}`. Legacy codecs are unsupported.
+Lists and ordinary string-key dictionaries are supported recursively in data
+positions; protocol envelopes are not passed through the data decoder.
+SerializationError and DeserializationError carry distinct standard error codes.
+error_codes.py centralizes the fourteen public codes and local diagnostic aliases;
+encode_result maps failed task codes for wire transmission. Remote EXECUTE_SQL
+remains NOT_IMPLEMENTED until N5. All three peers must upgrade together.
 
-- Successful result envelope remains exactly: task_id, site_id, status, columns,
-  rows, row_count, execution_time_ms. Failed results use the agreed error fields.
-- `result_serialization.encode_result` converts Decimal/date/datetime cells
-  into `{"$ddb_type":"decimal/v1","value":"123.4500"}` or corresponding
-  `date/v1` / `datetime/v1` objects. `decode_result` restores Python values.
-  Decimal sign, digits and exponent are preserved without float conversion.
-  Native JSON null, integers, finite floats, booleans and Unicode stay native.
-  Arbitrary dictionary/list cells, LOBs, bytes and nonfinite numbers are rejected.
-- The local executor returns this JSON-safe representation. The codec is tested
-  through existing framing and protocol helpers; it is **not connected to the
-  Peer Server**. EXECUTE_SQL still returns NOT_IMPLEMENTED until N5.
-- Local error strings: INVALID_TASK, TASK_SITE_MISMATCH, SQL_NOT_AUTHORIZED,
-  SQL_SYNTAX_ERROR, COLUMN_MISMATCH, SERIALIZATION_ERROR, DB_CONFIG_ERROR,
-  DB_CONNECTION_ERROR, DB_AUTHENTICATION_ERROR, DB_SERVICE_ERROR, DB_TIMEOUT,
-  DB_TABLE_NOT_FOUND, DB_BIND_ERROR, DB_EXECUTION_ERROR, RESOURCE_CLEANUP_ERROR.
-  DB_CONFIG_ERROR belongs to the smoke CLI; programmatic config errors raise
-  OracleConfigError. These are implementation vocabulary, not an agreed new enum.
+The project database is still pending: fetched main supplies CSV analysis and
+a data dictionary, but no Oracle DDL/import scripts or deployed schema evidence.
+HOTEL_DDB is the requested project schema; credentials must be explicitly supplied
+through the configured environment variables. Never use the laboratory NGUYEN.
+Site 3 expected counts: HOTEL 2; BOOKING_3A, BOOKING_3B, STAY_DETAILS_3 each 32401;
+country NULL 488. These are CSV-derived counts, not live Oracle results.
+Quan must supply reviewed schema/grant/import scripts, runtime permissions and
+project credentials. Deployment requires explicit authorization. Parent-first
+order: HOTEL, BOOKING_3A, BOOKING_3B, STAY_DETAILS_3. No DDL/import has been run.
 
-DATE and plain TIMESTAMP values are supported through Python datetime/date.
-To avoid silently losing precision, TIMESTAMP metadata must identify precision
-and scale no greater than six; unknown precision, nanosecond timestamps and
-Oracle timezone/local-timezone timestamps fail with SERIALIZATION_ERROR.
-Their full Oracle semantics require a separately agreed conversion strategy.
-
-Remaining security boundaries: the parser is not a complete Oracle security
-sandbox. Quan must supply a dedicated least-privilege account and confirm the
-allowlisted names are local base tables, not synonyms/views redirecting access.
-No grants are created or verified by mocked tests. In-memory results may exhaust
-memory for very large data; there is no silent row cap, disk spill or streaming
-protocol in N4. Socket/call timeouts are per operation, not a total task deadline.
-
-Driver references: [cursor execution and fetch_decimals](https://python-oracledb.readthedocs.io/en/stable/api_manual/cursor.html),
-[connection parameters](https://python-oracledb.readthedocs.io/en/stable/api_manual/connect_params.html).
-
-### Automated versus live verification
-
-Default suite (fake Oracle driver; no live Oracle credentials required):
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest tests/ -q
-git diff --check
-```
-
-Real integration tests are separate in `integration_tests/test_oracle_live.py`.
-Only run after the official project schema and its environment credentials are
-configured. They check DUAL health, local base-table presence, empty SELECTs
-with binds, a small ADR sample and local JOINs (vertical reconstruction on Site 3).
-They do not create tables or alter data. Missing configuration is an error,
-not a skipped/pass result. Optionally set `DDB_ORACLE_CONFIG` to an explicit
-project site configuration path before this command:
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest integration_tests/test_oracle_live.py -v
-```
-
-Live Oracle tests are pending, not represented by the mocked test results.
-N5 may build on the local interfaces after codec/error vocabulary agreement;
-end-to-end database integration still depends on Quan's official schema,
-initialization scripts, physical tables and least-privilege project credentials.
-
-
-## Query Engine Documentation
-
-- [Query Engine Design](docs/query_engine_design.md)
-- [Query Engine Integration Guide](docs/query_engine_integration.md)
-- [Query Processing Pipeline](docs/query_processing_pipeline.mmd)
-- [Demonstration Queries](docs/demo_queries.sql)
-
-## Query Planning Demonstration
-
-Run the planning demonstration:
-
-    python -m scripts.run_demo --site 1
-
-Run from alternative coordinating sites:
-
-    python -m scripts.run_demo --site 2
-    python -m scripts.run_demo --site 3
-
-Simulate verified vertical fragmentation integrity:
-
-    python -m scripts.run_demo --site 1 --verified-vertical-keys
-
-The demonstration evaluates execution plan structures.
-It does not execute Oracle queries or measure network
-traffic.
-
-## Regression Testing
-
-    python -m pytest tests/ -q
-
-Recorded regression result on 2026-12-07:
-570 passing tests on upstream main before the N4 implementation.
-
-## N4 Main Integration and Proposed Contract 1.1 Review
-
-Review target: fetched `origin/main` at `90054315b3abdecc0a791c1dca6832802fde56b1`.
-The existing N4 checkpoint is `2cdf907`; main was merged as `d13c052`.
-README was the only conflict: both the N4 material and upstream Query Engine
-documentation/demo instructions were retained. No Query Engine or Database
-source was edited for this integration. Official shared contracts were not changed.
-
-Revision 1.1 is still **PROPOSED**. The main-branch result contract still has
-six sections and leaves lossless encoding and error vocabulary unspecified.
-This review is not approval of the proposal or evidence of live Oracle success.
-
-### Verified Oracle handling and independent fixes
-
-- Installed driver: python-oracledb 26.2.0, Thin Mode. The installed execute
-  signature supports statement-scoped `fetch_decimals=True`; LocalQueryExecutor
-  supplies it. The versioned driver's `_create_fetch_var` selects Decimal for
-  **all NUMBER columns**, including integral NUMBER, when this flag is true.
-  No output handler or application float conversion is installed. Ints supplied
-  by tests remain ints; that does not prove Oracle integer columns return int.
-- NUMBER(10,2) is Quan's ADR design. Decimal strings use `str(value)`, retaining
-  precision, exponent, sign and trailing zeros present in the fetched Decimal.
-  Oracle NUMBER does not store original textual leading/trailing zeros; the
-  codec cannot recreate zeros already lost by storage/driver conversion.
-  Do not promise that inserting 125.7500 yields Decimal('125.7500').
-- DATE is fetched as datetime with hours/minutes/seconds retained. Plain
-  TIMESTAMP is accepted only with supported metadata precision/scale <= 6.
-  Unknown precision, >6 digits and Oracle TZ/LTZ types are rejected. Python
-  aware datetime codec values retain UTC offsets; naive values stay naive.
-  This codec property is separate from unverified Oracle TZ driver behavior.
-- Fixed a confirmed planner integration bug: single-site planner SQL uses
-  nested derived SELECTs; the previous N4 validator rejected them. It now
-  accepts only FROM/JOIN derived SELECTs and checks every nested AST/base table.
-- Fixed decoder acceptance of Decimal underscores/whitespace and silent
-  truncation of datetime fractions beyond six digits. Calendar and time text
-  now use bounded ISO forms before the standard constructors. Existing wire
-  tags, public return types and application error vocabulary remain unchanged.
-- Added an Oracle metadata type allowlist before fetching result rows so that
-  unsupported database types cannot pass merely because their Python values
-  happen to be strings, numbers or NULL. NUMBER, BINARY_FLOAT/BINARY_DOUBLE,
-  VARCHAR/NVARCHAR/CHAR/NCHAR, DATE and supported plain TIMESTAMP are admitted.
-
-Sources: [driver 26.2.0 fetch-variable implementation](https://raw.githubusercontent.com/oracle/python-oracledb/v26.2.0/src/oracledb/impl/base/cursor.pyx),
-[driver type mapping](https://python-oracledb.readthedocs.io/en/stable/user_guide/sql_execution.html),
-[Oracle NUMBER storage](https://docs.oracle.com/en/database/oracle/oracle-database/21/cncpt/database-concepts.pdf).
-
-### Actual error vocabulary versus proposal
-
-`oracle_connector.database_error`, `local_executor.execute`,
-`sql_safety.validate_local_task` and the smoke CLI currently define the local
-codes below. Only NOT_IMPLEMENTED is currently emitted by PeerServer as an
-application error. ProtocolError and PeerCommunicationError are exception
-classes, not existing PROTOCOL_ERROR or NETWORK_ERROR wire codes.
-
-| Existing code/behavior | Proposed counterpart | Meaning and compatibility | Recommended action after agreement |
-|---|---|---|---|
-| INVALID_TASK | INVALID_TASK | Same task-structure failure | Retain |
-| TASK_SITE_MISMATCH | INVALID_TASK | Task belongs to another site; narrower local code | Keep locally; map at wire boundary |
-| DB_CONFIG_ERROR | Missing | Smoke CLI config/credential failure; programmatic config raises OracleConfigError | Add canonical code |
-| DB_CONNECTION_ERROR | DB_CONNECTION_ERROR | Same connection failure | Retain |
-| DB_AUTHENTICATION_ERROR | DB_CONNECTION_ERROR | Authentication-specific local failure | Keep locally; map at wire boundary |
-| DB_SERVICE_ERROR | DB_CONNECTION_ERROR | Service-specific local failure | Keep locally; map at wire boundary |
-| DB_TIMEOUT | TIMEOUT | Database round-trip timeout | Keep local alias; wire TIMEOUT |
-| DB_TABLE_NOT_FOUND | SQL_EXECUTION_ERROR | Required table absent | Keep locally; map at wire boundary |
-| DB_BIND_ERROR | SQL_EXECUTION_ERROR or INVALID_TASK | Driver bind failure vs preflight parameter mismatch | Driver failure -> SQL_EXECUTION_ERROR; malformed task -> INVALID_TASK |
-| SQL_SYNTAX_ERROR | SQL_EXECUTION_ERROR or INVALID_TASK | Oracle rejects syntax vs parser rejects task SQL | Classify by failing layer; keep local diagnostic |
-| SQL_NOT_AUTHORIZED | UNSUPPORTED_SQL | Currently combines unsupported AST and forbidden schema/fragment access | Retain authorization code; split unsupported syntax to UNSUPPORTED_SQL after approval |
-| DB_EXECUTION_ERROR | SQL_EXECUTION_ERROR | Oracle execution failure; currently also fallback for unexpected exceptions | Map Oracle errors; use INTERNAL_ERROR for internal faults after approval |
-| COLUMN_MISMATCH | SQL_EXECUTION_ERROR | Actual result columns differ from output_columns | Keep locally; map result-shape failure |
-| RESOURCE_CLEANUP_ERROR | INTERNAL_ERROR | Close attempt failed | Keep locally; map; never report success |
-| SERIALIZATION_ERROR | SERIALIZATION_ERROR | Unsupported/lossy value encoding from executor | Retain |
-| NOT_IMPLEMENTED | Missing | Existing network EXECUTE_SQL placeholder | Retain canonical code until N5 |
-| Decoder raises SerializationError without code | DESERIALIZATION_ERROR | Distinct decoding exception/code not implemented | Add after agreement; do not label current behavior as compliant |
-| Invalid request raises ProtocolError | INVALID_REQUEST / PROTOCOL_ERROR | Request/task content vs envelope/version/correlation | Define boundary distinction; do not invent an ID for untrusted malformed messages |
-| PeerCommunicationError without code | NETWORK_ERROR / TIMEOUT / PROTOCOL_ERROR | Wraps OSError, timeout, framing and response-validation causes | Classify by original cause at future boundary |
-| No separate unsupported code | UNSUPPORTED_SQL | Rejected supported-language scope | Split from authorization failure after agreement |
-| No separate internal code | INTERNAL_ERROR | Unexpected implementation failure | Add boundary classification after agreement |
-
-Recommendation: use the proposal's eleven canonical wire codes plus
-DB_CONFIG_ERROR, SQL_NOT_AUTHORIZED and NOT_IMPLEMENTED. Preserve detailed
-existing local codes as aliases mapped at the future wire boundary. Add no
-unagreed payload fields. This mapping is a recommendation, not implemented N5.
-
-### Compatibility matrix against all ten proposed sections
-
-Labels: COMPATIBLE (C), IMPLEMENTATION CHANGE REQUIRED (I), CONTRACT CLARIFICATION
-REQUIRED (Q), LIVE ORACLE VERIFICATION REQUIRED (L), DEFERRED TO N5/N6 (D).
-
-| Requirement | Status | Actual evidence / boundary |
-|---|---|---|
-| 1: successful envelope fields, row width/count, ordered columns, duplicates, NULL, empty rows | C / L | LocalQueryExecutor.execute; result_serialization._validate_result; mocked metadata and framing tests. Actual Oracle values still L |
-| 2: failed envelope; no empty success on error | C | local_executor._failure; connector cleanup/error tests |
-| 2: Section 8 code vocabulary | Q / I | Detailed mapping above; official result contract has no enum |
-| 3: final columns/rows/count, bag semantics, NULL three-valued logic, all-task failure, remote decode, duplicate final projection columns | D | No coordinator or Result Aggregator implemented. Codec preserves duplicate column names; that is not final assembly verification |
-| 4: bytes actually sent/received including four-byte header; coordinator perspective | C / D | MeasuredSocket.metrics and PeerClient.request already count transport bytes. Plan-level aggregation not implemented |
-| 4: local work excluded from P2P; total/local/remote tasks, sites/fragments, remote rows, execution time | C / D | LocalQueryExecutor has no P2P metrics. engine.get_plan_summary supplies structural metadata; measured plan metrics await coordinator |
-| 5: same unchanged dataset; task/site/fragment/row/byte/time comparisons; reduction/N/A; bag-equivalent results | D | engine.compare_execution_plans is structural only. Measured optimization comparison/equivalence belongs to N6 |
-| 6.1: UTF-8 JSON, supported type fidelity, no default=str, no nonfinite values, no mutation | C | encode_value/encode_result, message_framing.send_message/receive_message, compatibility tests |
-| 6.2: null/bool/int/finite float/str and integer precision | C | Python JSON round trip with 2**100+1; no intermediate float |
-| 6.2: list as native type | Q | Row/column containers are lists; nested list-valued cells and list bind values are rejected/not supported. Define structural arrays vs scalar cells |
-| 6.3: exact two tag fields and supported identifiers | Q / I | Current literal key $ddb_type with decimal/v1, date/v1, datetime/v1; proposal literal spelling is not yet agreed |
-| 6.4: Decimal string, finite, no float, precision/trailing zeros | C / L | str(Decimal), as_tuple assertions and actual framing. Original Oracle scale remains L and is not promised |
-| 6.5: date ISO round trip | C | encode_value/decode_value; strict YYYY-MM-DD input |
-| 6.6: datetime ISO, microseconds, naive, offset, no inferred zone | C / L | Python codec tests include +07:00 and -05:30. Oracle metadata/driver behavior remains L |
-| 6.6: unsupported Oracle precision/timezone excluded | C / L | LocalQueryExecutor metadata checks; no actual timestamp query yet |
-| 6.7: unsupported values rejected without string/null replacement | C | SerializationError and executor SERIALIZATION_ERROR |
-| 6.7: malformed/unknown typed values produce DESERIALIZATION_ERROR | I / Q | Rejected, but same SerializationError class; code mapping not agreed |
-| 7.1: exact supported reconstruction and strict scalar shape, no arbitrary objects | C | decode_value checks exactly two fields; no pickle/import/eval/object_hook |
-| 7.1: decode only row/parameter positions | C / I | decode_result visits row cells only. No parameter encoder/decoder entry point exists; framing does not decode typed objects anywhere |
-| 7.2: NUMBER/int-or-Decimal, VARCHAR2/CHAR/str, DATE/datetime, TIMESTAMP/datetime, NULL | C / L | fetch_decimals=True and scalar codec align. NUMBER is deliberately Decimal, including integers. Actual project DB unverified |
-| 7.2: unsupported Oracle types rejected explicitly | C / L | LocalQueryExecutor checks the metadata type allowlist before fetch; mock tests cover JSON/LOB/RAW/ROWID/object/interval/cursor types. Actual metadata still requires L |
-| 7.3: local and remote native values, decode before assembly, consistent comparison/no float | I / D | Local executor currently returns JSON-safe tagged rows. Native return-type change needs agreement; remote executor/assembly deferred |
-| 8: vocabulary and secret-free messages | Q / I / C | See mapping; Oracle errors sanitized. No official new enum adopted |
-| 9: request/task/result checks, SQL, encode, response, decode, assembly workflow | D | Protocol validates envelopes and request task structure, not SQL_RESULT payload shape or task_id correlation. EXECUTE_SQL remains NOT_IMPLEMENTED |
-| 9: identities, explicit failures, no partial-query success | C / D | request_id and envelope sites validated; task-result correlation and whole-plan failure remain N5/N6 |
-| 10: NULL/int/Decimal/zeros/date/datetime/microseconds/offset/naive/Unicode/duplicates | C / L | Existing serialization tests plus test_n4_compatibility framing/immutability checks; Oracle mapping requires L |
-| 10: malformed IDs/values, NaN/Infinity, unsupported values, task-result validation | C / I | Rejections covered; required DESERIALIZATION_ERROR distinction awaits agreement |
-| 10: error propagation and local/remote native consistency | D | Generic protocol ERROR/NOT_IMPLEMENTED tests pass; actual remote SQL error flow/native consistency not implemented |
-
-### Proposed final decisions for Thach (not applied)
-
-1. Explicitly write the literal JSON key in a code block: `"_type_"` (the two
-   underscores are real characters), with `"value"`, and identifiers
-   `"decimal"`, `"date"`, `"datetime"`. Examples:
-   `{"_type_":"decimal","value":"125.7500"}` and
-   `{"_type_":"datetime","value":"2026-12-07T14:30:00.123456+07:00"}`.
-   This follows the proposal's illustrative format, not an assumption that
-   Markdown emphasis defines a key. Existing $ddb_type/v1 encoding must be
-   migrated only after explicit agreement; it is not wire-compatible with this.
-2. Use `str(Decimal)` without float conversion or implicit quantization; preserve
-   available Decimal scale, not the original text formerly inserted into Oracle.
-   Permit NUMBER as Decimal even when its value is integral. DATE retains time.
-3. Return native task results from both local and remote execution interfaces;
-   encode only at the network boundary and decode row/parameter scalar positions
-   before Oracle binding or Result Assembly. Do not use a global JSON object hook.
-   Define whether arrays are structural only; do not silently allow Oracle JSON,
-   arbitrary dictionaries or nested collection bind values.
-4. Adopt the canonical wire vocabulary and local alias mapping above, retaining
-   DB_CONFIG_ERROR, SQL_NOT_AUTHORIZED and existing NOT_IMPLEMENTED behavior.
-   Distinguish malformed requests, protocol errors, unsupported SQL and forbidden
-   access. Define SQL_RESULT ERROR-task envelope vs protocol ERROR-envelope use.
-5. Keep network protocol_version `1.0` if all three sites upgrade to the agreed
-   codec before N5. Contract document revision 1.1 is a separate number. Framing,
-   envelopes and message types need no change. Existing peers support PING and
-   only NOT_IMPLEMENTED for SQL; they are not typed-SQL compatible merely because
-   the envelope is accepted. If mixed-version typed SQL must run, negotiate a
-   capability or agree a protocol bump first. Actual rollout is not yet verified.
-
-### Oracle setup evidence and remaining prerequisites
-
-Main contains CSVs, analysis modules and a schema **design** in data_dictionary.md.
-It contains no official Oracle user/schema name, credential handover, CREATE USER/
-CREATE TABLE/grant scripts, import scripts or PL/SQL procedure implementation.
-Quan's dictionary explicitly marks Q3/Q4/Q5 (schema/import/fragment verification)
-as pending. No nonexistent setup script or official username is assumed.
-
-Read-only CSV validation was run with `database/analyze_dataset.py`; CSV format,
-PK/FK and one-to-one validations passed. Observed input sizes: HOTEL 2, BOOKING
-119390, STAY_DETAILS 119390. Site allocation counts are 48590 / 38399 / 32401;
-all 488 missing countries belong to Site 3. This is dataset evidence, not DB data.
-Site 3 should ultimately have HOTEL=2 and BOOKING_3A/BOOKING_3B/STAY_DETAILS_3=
-32401 each. ADR design is NUMBER(10,2); negative ADR is valid. Country and
-children are nullable. The CSV-backed project design has no DATE/TIMESTAMP columns.
-
-Before live tests, Quan must provide the actual PDB project user, least-privilege
-runtime permissions, reviewed Site 3 schema/import scripts and credentials via
-the configured environment variables. An administrator must be explicitly
-authorized before any database creation/import. The required order is:
-
-1. Confirm the target XEPDB1 service and new project schema; never NGUYEN.
-2. With authorization, run Quan's supplied user/grant and Site 3 DDL scripts.
-3. Create/import HOTEL -> BOOKING_3A -> BOOKING_3B -> STAY_DETAILS_3, preserving
-   keys, country/children NULLs, negative ADR and numeric precision.
-4. Confirm the four expected row counts, PK/FK constraints, equal vertical key
-   sets and reconstruction correctness before enabling vertical_keys_verified.
-5. Configure the project USER/PASSWORD environment variables, then run:
+Read-only verification commands after project deployment and credential setup:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.db_connector.oracle_connector --config config/sites.local.json
 .\.venv\Scripts\python.exe -m pytest integration_tests/test_oracle_live.py -v
 ```
 
-There are no executable DDL/import commands to provide until Quan supplies the
-scripts and official user. None were executed. No credential values were read
-from unrelated files or apps. At review time neither configured project user
-nor password was present in the environment; localhost:1521 was TCP-reachable.
-Smoke test returns DB_CONFIG_ERROR/exit 1 before authentication. Table existence,
-database user/service/container and actual Oracle row counts remain unverified.
-
-### Verification record
-
-- Before synchronization: 434 tests passed.
-- After main merge, before fixes/new tests: 776 passed (342 upstream additions).
-- Added 77 compatibility tests; final default suite: 853 passed, no skips.
-- Tests exercise all 12 upstream demos, three coordinating sites, both plans and
-  both vertical-key settings using fake Oracle execution. They verify planner/
-  executor compatibility, not query results against real data or aggregation.
-- Nine read-only live tests collect successfully but have not run: health,
-  base tables, empty bound queries, ADR sample, JOIN, identity/service/container,
-  expected counts/NULLs, NUMBER/DATE/TIMESTAMP mapping and resource cleanup.
-- `database/requirements.txt` dependencies were installed; `pip check` passed.
-  Dataset analysis output is kept only in ignored `.pytest_cache/`.
-- Physical PING/PONG remains deferred to N8. N5 has not started.
-
-N4 status: PARTIAL, pending owner agreement on contract 1.1 and real project
-Oracle verification. The checkpoint and integration work are reviewable; they
-are not a declaration of agreed wire compatibility or completed live integration.
+Automated verification uses injected Oracle drivers and actual planner output;
+physical PING/PONG remains deferred to N8. Live Oracle acceptance is separate.

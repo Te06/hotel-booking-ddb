@@ -70,11 +70,12 @@ class LocalQueryExecutor:
                         if not batch:
                             break
                         rows.extend(batch)
-                    result = encode_result({
+                    result = {
                         "task_id": clean["task_id"], "site_id": site_id, "status": "SUCCESS",
-                        "columns": expected.copy(), "rows": rows, "row_count": len(rows),
+                        "columns": expected.copy(), "rows": [list(row) for row in rows], "row_count": len(rows),
                         "execution_time_ms": 0,
-                    })
+                    }
+                    encode_result(result) # Validate supported values without changing native results.
             result["execution_time_ms"] = (perf_counter() - started) * 1000
             return result
         except (TaskValidationError, OracleError) as exc:

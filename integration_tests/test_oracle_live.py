@@ -57,7 +57,7 @@ def test_live_decimal_values(live_connector):
     result = LocalQueryExecutor(live_connector).execute(task)
     assert result["status"] == "SUCCESS", result
     assert all(row[0] is None or isinstance(row[0], Decimal)
-               for row in decode_result(result)["rows"])
+               for row in result["rows"])
 
 
 def test_live_local_join(live_connector):

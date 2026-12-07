@@ -69,18 +69,18 @@ def test_nested_queries_do_not_bypass_local_authorization(sql):
 
 
 @pytest.mark.parametrize("kind,text", [
-    ("decimal/v1", "1_2"), ("decimal/v1", " 1.20"), ("decimal/v1", "1.20 "),
-    ("decimal/v1", "１２.５"), ("decimal/v1", "1,20"),
-    ("date/v1", "20261207"), ("date/v1", "2026-W50-1"),
-    ("datetime/v1", "2026-12-07"),
-    ("datetime/v1", "2026-12-07T01:02:03.1234567"),
-    ("datetime/v1", "2026-12-07T01:02:03.1234567+07:00"),
-    ("datetime/v1", "2026-12-07T01:02:03+00:00:00.1234567"),
-    ("datetime/v1", "2026-12-07T01:02:03+00:61"),
+    ("decimal", "1_2"), ("decimal", " 1.20"), ("decimal", "1.20 "),
+    ("decimal", "１２.５"), ("decimal", "1,20"),
+    ("date", "20261207"), ("date", "2026-W50-1"),
+    ("datetime", "2026-12-07"),
+    ("datetime", "2026-12-07T01:02:03.1234567"),
+    ("datetime", "2026-12-07T01:02:03.1234567+07:00"),
+    ("datetime", "2026-12-07T01:02:03+00:00:00.1234567"),
+    ("datetime", "2026-12-07T01:02:03+00:61"),
 ])
 def test_malformed_typed_text_is_rejected_without_rounding(kind, text):
     with pytest.raises(SerializationError):
-        decode_value({"$ddb_type": kind, "value": text})
+        decode_value({"*type*": kind, "value": text})
 
 
 def make_result(rows):
@@ -124,13 +124,13 @@ def test_precision_types_and_immutability_through_real_framing(value):
 
 
 def test_exact_existing_codec_spelling_and_proposed_key_are_not_aliases():
-    assert encode_value(Decimal("125.7500")) == {"$ddb_type": "decimal/v1", "value": "125.7500"}
+    assert encode_value(Decimal("125.7500")) == {"*type*": "decimal", "value": "125.7500"}
     with pytest.raises(SerializationError):
         decode_value({"_type_": "decimal", "value": "125.7500"})
 
 
 def test_decoding_is_not_a_json_object_hook():
-    marker = {"$ddb_type": "decimal/v1", "value": "1.20"}
+    marker = {"*type*": "decimal", "value": "1.20"}
     decoded = json.loads(json.dumps({"arbitrary": marker}))
     assert isinstance(decoded["arbitrary"], dict)
     original = {"task_id": "t1", "site_id": 3, "status": "ERROR", "error_code": "DB_EXECUTION_ERROR",
@@ -213,7 +213,7 @@ def test_integral_and_fractional_decimal_rows_never_pass_through_float(oracle_co
                            ["BOOKING_3B"], ["id", "adr"])
     result = LocalQueryExecutor(OracleConnector(oracle_config, driver=oracle_driver)).execute(task)
     assert result["status"] == "SUCCESS"
-    actual = decode_result(result)["rows"][0]
+    actual = result["rows"][0]
     assert all(type(value) is Decimal for value in actual)
     assert [value.as_tuple() for value in actual] == [value.as_tuple() for value in values]
     assert oracle_driver.executions[-1][2]["fetch_decimals"] is True
