@@ -1,0 +1,114 @@
+
+SET SQLBLANKLINES ON
+
+-- Procedure thêm booking tại Site 1
+CREATE OR REPLACE PROCEDURE InsertBooking (
+    p_booking_id     IN NUMBER,
+    p_hotel_id       IN NUMBER,
+    p_arrival_year   IN NUMBER,
+    p_country        IN VARCHAR2,
+    p_customer_type  IN VARCHAR2,
+    p_market_segment IN VARCHAR2,
+    p_lead_time      IN NUMBER,
+    p_adr            IN NUMBER,
+    p_is_canceled    IN NUMBER
+)
+AS
+BEGIN
+    -- Site 1 chỉ lưu booking có country là PRT
+    IF p_country IS NULL OR p_country <> 'PRT' THEN
+        RAISE_APPLICATION_ERROR(
+            -20001, 'Country khong thuoc Site 1'
+        );
+    END IF;
+
+    -- Thêm dữ liệu vào bảng BOOKING_1
+    INSERT INTO BOOKING_1 (
+        booking_id, hotel_id, arrival_year,
+        country, customer_type, market_segment,
+        lead_time, adr, is_canceled
+    )
+    VALUES (
+        p_booking_id, p_hotel_id, p_arrival_year,
+        p_country, p_customer_type, p_market_segment,
+        p_lead_time, p_adr, p_is_canceled
+    );
+END;
+/
+
+
+-- Procedure xem thông tin booking tại Site 1
+CREATE OR REPLACE PROCEDURE GetBooking (
+    p_booking_id IN NUMBER,
+    p_result OUT SYS_REFCURSOR
+)
+AS
+BEGIN
+    -- Tìm booking theo mã được truyền vào
+    OPEN p_result FOR
+        SELECT *
+        FROM BOOKING_1
+        WHERE booking_id = p_booking_id;
+END;
+/
+
+
+-- Procedure thêm thông tin lưu trú tại Site 1
+CREATE OR REPLACE PROCEDURE InsertStayDetails (
+    p_booking_id         IN NUMBER,
+    p_arrival_month      IN VARCHAR2,
+    p_arrival_day        IN NUMBER,
+    p_adults             IN NUMBER,
+    p_children           IN NUMBER,
+    p_babies             IN NUMBER,
+    p_weekend_nights     IN NUMBER,
+    p_week_nights        IN NUMBER,
+    p_reserved_room_type IN VARCHAR2,
+    p_meal               IN VARCHAR2
+)
+AS
+BEGIN
+    -- Thêm thông tin lưu trú vào bảng tại Site 1
+    -- Khóa ngoại đảm bảo booking_id đã tồn tại
+    INSERT INTO STAY_DETAILS_1 (
+        booking_id,
+        arrival_month,
+        arrival_day,
+        adults,
+        children,
+        babies,
+        weekend_nights,
+        week_nights,
+        reserved_room_type,
+        meal
+    )
+    VALUES (
+        p_booking_id,
+        p_arrival_month,
+        p_arrival_day,
+        p_adults,
+        p_children,
+        p_babies,
+        p_weekend_nights,
+        p_week_nights,
+        p_reserved_room_type,
+        p_meal
+    );
+END;
+/
+
+
+-- Procedure xem thông tin lưu trú tại Site 1
+CREATE OR REPLACE PROCEDURE GetStayDetails (
+    p_booking_id IN NUMBER,
+    p_result OUT SYS_REFCURSOR
+)
+AS
+BEGIN
+    -- Lấy thông tin lưu trú theo mã booking
+    OPEN p_result FOR
+        SELECT *
+        FROM STAY_DETAILS_1
+        WHERE booking_id = p_booking_id;
+END;
+/
