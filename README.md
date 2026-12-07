@@ -84,7 +84,8 @@ Under active development.
 The initial query engine metadata, query tree structures,
 and execution plan structures have been implemented.
 
-Distributed execution and Oracle integration are pending.
+Local Oracle connection and query execution are implemented. Live project
+database integration and distributed execution remain pending.
 
 ## Peer Communication (N3.4 / N3.5)
 
@@ -138,8 +139,8 @@ Automated integration tests use loopback and dynamically allocated ports:
 .\.venv\Scripts\python.exe -m pytest tests/ -q
 ```
 
-Physical three-site PING/PONG over Radmin VPN must be verified separately in
-N3.6. Oracle and distributed SQL execution remain pending.
+Physical three-site PING/PONG over Radmin VPN (N3.6) is deferred to Phase N8.
+Live Oracle integration and distributed SQL execution remain pending.
 
 ## N3.6: Physical Three-site Test Guide
 
@@ -263,3 +264,178 @@ or cryptographic authentication. At most 64 active connections are admitted;
 excess connections are closed, and socket timeouts apply per operation.
 Duplicate JSON keys and nonfinite numbers are rejected. No SQL is executed.
 Only mark N3.6 PASS after the actual three-computer checklist is completed.
+
+## N4: Oracle Connection and Local SELECT Execution
+
+The connector, local executor, SQL validator and candidate result codec have
+automated tests independent of Oracle. Live project integration is PENDING:
+Site 3's listener accepts TCP on localhost:1521, but no project credentials
+or official Hotel Booking schema have been supplied. The existing laboratory
+schema NGUYEN is not assumed to be the project schema and is not accessed.
+Physical P2P integration is deferred to N8; N4 does not depend on other peers.
+
+### Configuration and safe connection smoke test
+
+`config/sites.example.json` adds an optional `oracle` object **inside each
+site**. Existing Network Module settings and interfaces are unchanged; PING
+does not need Oracle settings or credentials. Copy only the relevant optional
+object to an existing local file rather than overwriting your network settings.
+The local Site 3 object has been prepared with localhost, 1521 and xepdb1;
+no database username or password has been written to disk.
+
+| Setting | Meaning |
+|---|---|
+| `host`, `port`, `service_name` | Oracle host, listener port, PDB service |
+| `username_env` | Name of the environment variable containing the project user |
+| `password_env` | Name of the environment variable containing the password |
+| `connection_timeout_seconds` | TCP connect timeout; default 10 seconds, no retries |
+| `call_timeout_ms` | Timeout per database round trip; default 120000 ms |
+
+The example uses `DDB_ORACLE_SITE_1_USER` / `DDB_ORACLE_SITE_1_PASSWORD`, and
+equivalent Site 2 and Site 3 variable names. Only variables named in the
+**current site's** configuration are read. `username` may replace
+`username_env` in ignored local configuration; configuring both is rejected.
+Plaintext `password` in JSON, SYS/SYSTEM and privileged login syntax are
+rejected. Unknown Oracle configuration fields are rejected to catch typos.
+The xepdb1 example is based on Site 3; other sites must use their actual service.
+
+After Quan confirms the official local project account and physical tables,
+set the appropriate variables in the same terminal. For Site 3, this prompts
+without putting the password in command history:
+
+```powershell
+$env:DDB_ORACLE_SITE_3_USER = Read-Host 'Confirmed project database username'
+$projectSecret = Read-Host 'Project database password' -AsSecureString
+$env:DDB_ORACLE_SITE_3_PASSWORD = [System.Net.NetworkCredential]::new('', $projectSecret).Password
+.\.venv\Scripts\python.exe -m src.db_connector.oracle_connector --config config/sites.local.json
+Remove-Item Env:DDB_ORACLE_SITE_3_PASSWORD
+Remove-Variable projectSecret
+```
+
+Use the Site 1 or 2 environment names on those computers. Environment values
+must be available to each process that needs them; `.env` is not auto-loaded.
+The smoke command runs only `SELECT 1 FROM dual` and closes all resources.
+It outputs sanitized JSON and exits 0 on success, 1 on configuration or
+connection failure. Without credentials it reports `DB_CONFIG_ERROR` without
+attempting a login. Do not log config objects, environment variables, DSNs
+with credentials, or raw driver exceptions.
+
+`OracleConnector(config).connection()` owns a fresh connection for a `with`
+block. The driver builds the service DSN from `ConnectParams`, uses Thin Mode
+by default (no Oracle Client initialization), disables autocommit and applies
+the call timeout. `health_check()` returns True on success or raises a sanitized
+`OracleError`. No pooling, users, grants, schema DDL or data writes are added.
+
+### Local executor and SQL safety
+
+`LocalQueryExecutor(connector, batch_size=1000).execute(task)` consumes the
+existing task dictionary from `create_sql_task`. Alternatively,
+`execute_local_task(task, config_path)` loads configuration and credentials.
+Invalid configuration raises `OracleConfigError`. If a task lacks a nonempty
+task ID, execution raises `TaskValidationError`; it does not invent a request
+identity. Other task failures return the agreed failed-task envelope with
+`task_id`, local `site_id`, `status=ERROR`, `error_code`, `error_message`.
+
+Validation runs before opening a database connection. Physical allocations
+are read from the existing Query Engine metadata without changing that module:
+
+- Site 1: HOTEL, BOOKING_1, STAY_DETAILS_1.
+- Site 2: HOTEL, BOOKING_2, STAY_DETAILS_2.
+- Site 3: HOTEL, BOOKING_3A, BOOKING_3B, STAY_DETAILS_3.
+
+SQLGlot parses Oracle SQL with errors enabled. A fail-closed AST allowlist
+permits one SELECT with projection/aliases, predicates with comparisons,
+AND/OR/NOT, parentheses, IS NULL, literal/bind IN lists and INNER equijoins.
+JOIN equality conditions may be parenthesized or combined with AND. The task's
+declared fragments must equal the set of referenced physical tables. Table
+references are qualified to the authenticated project schema in canonical SQL;
+only that validated canonical SQL is executed. Bind values are passed separately
+to Oracle, with placeholder names required to match parameter dictionary keys.
+
+The validator rejects DML/DDL/PLSQL, multiple statements, SELECT INTO/FOR UPDATE,
+database links, other schemas, logical BOOKING_3, sequences, hints, functions,
+subqueries/CTEs, set operations, aggregates, sorting and unsupported joins.
+This intentionally matches a limited project SELECT scope, not all Oracle SQL.
+Comments are parsed and removed from executable SQL; quoted strings remain data.
+
+Each task uses a new connection and `SET TRANSACTION READ ONLY` as its first
+statement. `fetch_decimals=True` avoids fetching Oracle NUMBER through binary
+float. Column names/order are checked against `output_columns`; unquoted Oracle
+uppercase names may match task spelling case-insensitively, while mixed-case
+quoted aliases must match exactly. Returned names preserve task spelling.
+All rows are fetched in batches until EOF; duplicates and NULL are preserved,
+including empty results with known columns. `row_count` uses actual fetched
+rows, not cursor rowcount. Success timing includes validation, connect, execute,
+fetch, conversion and cleanup; local work adds no P2P network traffic metrics.
+
+Every owned cursor and connection receives a close attempt on all exit paths.
+Cleanup failure converts an otherwise successful task into ERROR; if execution
+and cleanup both fail, the original execution error takes precedence. Driver
+messages, SQL text and connection details are not included in task errors.
+
+### Result codec and contract gap before N5
+
+The shared result contract specifies lossless serialization but does **not**
+yet define its encoding, and does not enumerate error codes. No shared contract
+has been edited. The following are local implementation choices requiring team
+agreement before remote SQL or result aggregation is enabled:
+
+- Successful result envelope remains exactly: task_id, site_id, status, columns,
+  rows, row_count, execution_time_ms. Failed results use the agreed error fields.
+- `result_serialization.encode_result` converts Decimal/date/datetime cells
+  into `{"$ddb_type":"decimal/v1","value":"123.4500"}` or corresponding
+  `date/v1` / `datetime/v1` objects. `decode_result` restores Python values.
+  Decimal sign, digits and exponent are preserved without float conversion.
+  Native JSON null, integers, finite floats, booleans and Unicode stay native.
+  Arbitrary dictionary/list cells, LOBs, bytes and nonfinite numbers are rejected.
+- The local executor returns this JSON-safe representation. The codec is tested
+  through existing framing and protocol helpers; it is **not connected to the
+  Peer Server**. EXECUTE_SQL still returns NOT_IMPLEMENTED until N5.
+- Local error strings: INVALID_TASK, TASK_SITE_MISMATCH, SQL_NOT_AUTHORIZED,
+  SQL_SYNTAX_ERROR, COLUMN_MISMATCH, SERIALIZATION_ERROR, DB_CONFIG_ERROR,
+  DB_CONNECTION_ERROR, DB_AUTHENTICATION_ERROR, DB_SERVICE_ERROR, DB_TIMEOUT,
+  DB_TABLE_NOT_FOUND, DB_BIND_ERROR, DB_EXECUTION_ERROR, RESOURCE_CLEANUP_ERROR.
+  DB_CONFIG_ERROR belongs to the smoke CLI; programmatic config errors raise
+  OracleConfigError. These are implementation vocabulary, not an agreed new enum.
+
+DATE and plain TIMESTAMP values are supported through Python datetime/date.
+To avoid silently losing precision, TIMESTAMP metadata must identify precision
+and scale no greater than six; unknown precision, nanosecond timestamps and
+Oracle timezone/local-timezone timestamps fail with SERIALIZATION_ERROR.
+Their full Oracle semantics require a separately agreed conversion strategy.
+
+Remaining security boundaries: the parser is not a complete Oracle security
+sandbox. Quan must supply a dedicated least-privilege account and confirm the
+allowlisted names are local base tables, not synonyms/views redirecting access.
+No grants are created or verified by mocked tests. In-memory results may exhaust
+memory for very large data; there is no silent row cap, disk spill or streaming
+protocol in N4. Socket/call timeouts are per operation, not a total task deadline.
+
+Driver references: [cursor execution and fetch_decimals](https://python-oracledb.readthedocs.io/en/stable/api_manual/cursor.html),
+[connection parameters](https://python-oracledb.readthedocs.io/en/stable/api_manual/connect_params.html).
+
+### Automated versus live verification
+
+Default suite (fake Oracle driver; no live Oracle credentials required):
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/ -q
+git diff --check
+```
+
+Real integration tests are separate in `integration_tests/test_oracle_live.py`.
+Only run after the official project schema and its environment credentials are
+configured. They check DUAL health, local base-table presence, empty SELECTs
+with binds, a small ADR sample and local JOINs (vertical reconstruction on Site 3).
+They do not create tables or alter data. Missing configuration is an error,
+not a skipped/pass result. Optionally set `DDB_ORACLE_CONFIG` to an explicit
+project site configuration path before this command:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest integration_tests/test_oracle_live.py -v
+```
+
+Live Oracle tests are pending, not represented by the mocked test results.
+N5 may build on the local interfaces after codec/error vocabulary agreement;
+end-to-end database integration still depends on Quan's official schema,
+initialization scripts, physical tables and least-privilege project credentials.
