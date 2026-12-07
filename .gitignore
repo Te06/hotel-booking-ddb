@@ -18,6 +18,12 @@ htmlcov/
 
 # Local configuration
 config/*.local.json
+config/*credentials*.json
+config/*secrets*.json
+*.pem
+*.key
+*.p12
+*.pfx
 
 # IDE settings
 .vscode/
