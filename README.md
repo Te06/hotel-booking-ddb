@@ -263,3 +263,38 @@ or cryptographic authentication. At most 64 active connections are admitted;
 excess connections are closed, and socket timeouts apply per operation.
 Duplicate JSON keys and nonfinite numbers are rejected. No SQL is executed.
 Only mark N3.6 PASS after the actual three-computer checklist is completed.
+
+
+
+## Query Engine Documentation
+
+- [Query Engine Design](docs/query_engine_design.md)
+- [Query Engine Integration Guide](docs/query_engine_integration.md)
+- [Query Processing Pipeline](docs/query_processing_pipeline.mmd)
+- [Demonstration Queries](docs/demo_queries.sql)
+
+## Query Planning Demonstration
+
+Run the planning demonstration:
+
+    python -m scripts.run_demo --site 1
+
+Run from alternative coordinating sites:
+
+    python -m scripts.run_demo --site 2
+    python -m scripts.run_demo --site 3
+
+Simulate verified vertical fragmentation integrity:
+
+    python -m scripts.run_demo --site 1 --verified-vertical-keys
+
+The demonstration evaluates execution plan structures.
+It does not execute Oracle queries or measure network
+traffic.
+
+## Regression Testing
+
+    python -m pytest tests/ -q
+
+Recorded regression result on 2026-12-07:
+570 passing tests across the combined repository.
