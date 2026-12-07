@@ -84,7 +84,8 @@ Under active development.
 The initial query engine metadata, query tree structures,
 and execution plan structures have been implemented.
 
-Distributed execution and Oracle integration are pending.
+Local Oracle connection and query execution are implemented. Live project
+database integration and distributed execution remain pending.
 
 ## Peer Communication (N3.4 / N3.5)
 
@@ -138,8 +139,8 @@ Automated integration tests use loopback and dynamically allocated ports:
 .\.venv\Scripts\python.exe -m pytest tests/ -q
 ```
 
-Physical three-site PING/PONG over Radmin VPN must be verified separately in
-N3.6. Oracle and distributed SQL execution remain pending.
+Physical three-site PING/PONG over Radmin VPN (N3.6) is deferred to Phase N8.
+Live Oracle integration and distributed SQL execution remain pending.
 
 ## N3.6: Physical Three-site Test Guide
 
@@ -264,37 +265,169 @@ excess connections are closed, and socket timeouts apply per operation.
 Duplicate JSON keys and nonfinite numbers are rejected. No SQL is executed.
 Only mark N3.6 PASS after the actual three-computer checklist is completed.
 
+## N4: Oracle Connection and Local SELECT Execution
 
+The connector, local executor, SQL validator and candidate result codec have
+automated tests independent of Oracle. Live project integration is PENDING:
+Site 3's listener accepts TCP on localhost:1521, but no project credentials
+or official Hotel Booking schema have been supplied. The existing laboratory
+schema NGUYEN is not assumed to be the project schema and is not accessed.
+Physical P2P integration is deferred to N8; N4 does not depend on other peers.
 
-## Query Engine Documentation
+### Configuration and safe connection smoke test
 
-- [Query Engine Design](docs/query_engine_design.md)
-- [Query Engine Integration Guide](docs/query_engine_integration.md)
-- [Query Processing Pipeline](docs/query_processing_pipeline.mmd)
-- [Demonstration Queries](docs/demo_queries.sql)
+`config/sites.example.json` adds an optional `oracle` object **inside each
+site**. Existing Network Module settings and interfaces are unchanged; PING
+does not need Oracle settings or credentials. Copy only the relevant optional
+object to an existing local file rather than overwriting your network settings.
+The local Site 3 object has been prepared with localhost, 1521 and xepdb1;
+no database username or password has been written to disk.
 
-## Query Planning Demonstration
+| Setting | Meaning |
+|---|---|
+| `host`, `port`, `service_name` | Oracle host, listener port, PDB service |
+| `username_env` | Name of the environment variable containing the project user |
+| `password_env` | Name of the environment variable containing the password |
+| `connection_timeout_seconds` | TCP connect timeout; default 10 seconds, no retries |
+| `call_timeout_ms` | Timeout per database round trip; default 120000 ms |
 
-Run the planning demonstration:
+The example uses `DDB_ORACLE_SITE_1_USER` / `DDB_ORACLE_SITE_1_PASSWORD`, and
+equivalent Site 2 and Site 3 variable names. Only variables named in the
+**current site's** configuration are read. `username` may replace
+`username_env` in ignored local configuration; configuring both is rejected.
+Plaintext `password` in JSON, SYS/SYSTEM and privileged login syntax are
+rejected. Unknown Oracle configuration fields are rejected to catch typos.
+The xepdb1 example is based on Site 3; other sites must use their actual service.
 
-    python -m scripts.run_demo --site 1
+After Quan confirms the official local project account and physical tables,
+set the appropriate variables in the same terminal. For Site 3, this prompts
+without putting the password in command history:
 
-Run from alternative coordinating sites:
+```powershell
+$env:DDB_ORACLE_SITE_3_USER = Read-Host 'Confirmed project database username'
+$projectSecret = Read-Host 'Project database password' -AsSecureString
+$env:DDB_ORACLE_SITE_3_PASSWORD = [System.Net.NetworkCredential]::new('', $projectSecret).Password
+.\.venv\Scripts\python.exe -m src.db_connector.oracle_connector --config config/sites.local.json
+Remove-Item Env:DDB_ORACLE_SITE_3_PASSWORD
+Remove-Variable projectSecret
+```
 
-    python -m scripts.run_demo --site 2
-    python -m scripts.run_demo --site 3
+Use the Site 1 or 2 environment names on those computers. Environment values
+must be available to each process that needs them; `.env` is not auto-loaded.
+The smoke command runs only `SELECT 1 FROM dual` and closes all resources.
+It outputs sanitized JSON and exits 0 on success, 1 on configuration or
+connection failure. Without credentials it reports `DB_CONFIG_ERROR` without
+attempting a login. Do not log config objects, environment variables, DSNs
+with credentials, or raw driver exceptions.
 
-Simulate verified vertical fragmentation integrity:
+`OracleConnector(config).connection()` owns a fresh connection for a `with`
+block. The driver builds the service DSN from `ConnectParams`, uses Thin Mode
+by default (no Oracle Client initialization), disables autocommit and applies
+the call timeout. `health_check()` returns True on success or raises a sanitized
+`OracleError`. No pooling, users, grants, schema DDL or data writes are added.
 
-    python -m scripts.run_demo --site 1 --verified-vertical-keys
+### Local executor and SQL safety
 
-The demonstration evaluates execution plan structures.
-It does not execute Oracle queries or measure network
-traffic.
+`LocalQueryExecutor(connector, batch_size=1000).execute(task)` consumes the
+existing task dictionary from `create_sql_task`. Alternatively,
+`execute_local_task(task, config_path)` loads configuration and credentials.
+Invalid configuration raises `OracleConfigError`. If a task lacks a nonempty
+task ID, execution raises `TaskValidationError`; it does not invent a request
+identity. Other task failures return the agreed failed-task envelope with
+`task_id`, local `site_id`, `status=ERROR`, `error_code`, `error_message`.
 
-## Regression Testing
+Validation runs before opening a database connection. Physical allocations
+are read from the existing Query Engine metadata without changing that module:
 
-    python -m pytest tests/ -q
+- Site 1: HOTEL, BOOKING_1, STAY_DETAILS_1.
+- Site 2: HOTEL, BOOKING_2, STAY_DETAILS_2.
+- Site 3: HOTEL, BOOKING_3A, BOOKING_3B, STAY_DETAILS_3.
 
-Recorded regression result on 2026-12-07:
-570 passing tests across the combined repository.
+SQLGlot parses Oracle SQL with errors enabled. A fail-closed AST allowlist
+permits one SELECT with projection/aliases, predicates with comparisons,
+AND/OR/NOT, parentheses, IS NULL, literal/bind IN lists and INNER equijoins.
+JOIN equality conditions may be parenthesized or combined with AND. The task's
+declared fragments must equal the set of referenced physical tables. Table
+references are qualified to the authenticated project schema in canonical SQL;
+only that validated canonical SQL is executed. Bind values are passed separately
+to Oracle, with placeholder names required to match parameter dictionary keys.
+
+The validator rejects DML/DDL/PLSQL, multiple statements, SELECT INTO/FOR UPDATE,
+database links, other schemas, logical BOOKING_3, sequences, hints, functions,
+scalar/predicate subqueries, CTEs, set operations, aggregates, sorting and unsupported joins.
+Derived SELECTs in FROM/JOIN are supported for the official planner's nested
+projections, selections and joins. The same AST and physical-table checks
+apply recursively; this does not permit arbitrary subquery constructs.
+This intentionally matches a limited project SELECT scope, not all Oracle SQL.
+Comments are parsed and removed from executable SQL; quoted strings remain data.
+
+Each task uses a new connection and `SET TRANSACTION READ ONLY` as its first
+statement. `fetch_decimals=True` avoids fetching Oracle NUMBER through binary
+float. Column names/order are checked against `output_columns`; unquoted Oracle
+uppercase names may match task spelling case-insensitively, while mixed-case
+quoted aliases must match exactly. Returned names preserve task spelling.
+All rows are fetched in batches until EOF; duplicates and NULL are preserved,
+including empty results with known columns. `row_count` uses actual fetched
+rows, not cursor rowcount. Success timing includes validation, connect, execute,
+fetch, conversion and cleanup; local work adds no P2P network traffic metrics.
+
+Every owned cursor and connection receives a close attempt on all exit paths.
+Cleanup failure converts an otherwise successful task into ERROR; if execution
+and cleanup both fail, the original execution error takes precedence. Driver
+messages, SQL text and connection details are not included in task errors.
+
+### Official Contract 1.1
+
+Query Result and Communication contracts are approved. Protocol remains 1.0.
+LocalQueryExecutor returns native Python values, including Decimal and datetime.
+Use encode_result/decode_result and encode_parameters/decode_parameters only at
+network data boundaries. The literal key is "*type*", including both asterisks:
+`{"*type*":"decimal","value":"125.7500"}`. Legacy codecs are unsupported.
+Lists and ordinary string-key dictionaries are supported recursively in data
+positions; protocol envelopes are not passed through the data decoder.
+SerializationError and DeserializationError carry distinct standard error codes.
+error_codes.py centralizes the fourteen public codes and local diagnostic aliases;
+encode_result maps failed task codes for wire transmission. Remote EXECUTE_SQL
+remains NOT_IMPLEMENTED until N5. All three peers must upgrade together.
+
+The project database is still pending: fetched main supplies CSV analysis and
+a data dictionary, but no Oracle DDL/import scripts or deployed schema evidence.
+HOTEL_DDB is the requested project schema; credentials must be explicitly supplied
+through the configured environment variables. Never use the laboratory NGUYEN.
+Site 3 expected counts: HOTEL 2; BOOKING_3A, BOOKING_3B, STAY_DETAILS_3 each 32401;
+country NULL 488. These are CSV-derived counts, not live Oracle results.
+Quan must supply reviewed schema/grant/import scripts, runtime permissions and
+project credentials. Deployment requires explicit authorization. Parent-first
+order: HOTEL, BOOKING_3A, BOOKING_3B, STAY_DETAILS_3. No DDL/import has been run.
+
+Read-only verification commands after project deployment and credential setup:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.db_connector.oracle_connector --config config/sites.local.json
+.\.venv\Scripts\python.exe -m pytest integration_tests/test_oracle_live.py -v
+```
+
+Automated verification uses injected Oracle drivers and actual planner output;
+physical PING/PONG remains deferred to N8. Live Oracle acceptance is separate.
+
+## Site 3 live deployment evidence (2026-12-07)
+
+Database scripts: f48270a, integrated from main 7799984 by merge 41ad32f.
+Official schema creation, Site 3 DDL and importer were executed on localhost:1521/XEPDB1.
+HOTEL_DDB did not previously exist; no existing data was overwritten.
+Schema verification: 4 tables, 4 primary keys, 3 foreign keys, 32 constraints,
+0 invalid constraints. Committed row counts: HOTEL 2; BOOKING_3A 32401;
+BOOKING_3B 32401; STAY_DETAILS_3 32401. Country NULL 488; children NULL 0.
+Quan's 03_verify_data.sql: 22 PASS, 0 FAIL, 1 INFO; overall PASS.
+Connector smoke: SUCCESS, Thin Mode. Live integration: 9 passed.
+A live test exposed default datetime binding as DATE, losing microseconds;
+explicit TIMESTAMP bind sizing now preserves them in local execution and tests.
+Automated regression: 879 passed. Temporary DPAPI credential file was removed;
+future sessions must supply the configured Oracle environment variables securely.
+No credentials are included in this evidence. N4 live acceptance passed on Site 3;
+remote EXECUTE_SQL stays disabled and physical peer integration remains N8.
+
+Reproduction after secure credential setup: run the connector smoke and live
+pytest commands above. Official schema/data reports can be rerun as HOTEL_DDB
+using SQLPlus @database/sql/site3/02_verify_schema.sql and
+@database/sql/site3/03_verify_data.sql. Do not rerun creation/import on populated tables.

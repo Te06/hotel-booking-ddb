@@ -1,4 +1,3 @@
-
 {
     "protocol_version": "1.0",
     "current_site": 1,
@@ -11,17 +10,44 @@
         "1": {
             "name": "Thach",
             "host": "127.0.0.1",
-            "port": 9001
+            "port": 9001,
+            "oracle": {
+                "host": "localhost",
+                "port": 1521,
+                "service_name": "xepdb1",
+                "username_env": "DDB_ORACLE_SITE_1_USER",
+                "password_env": "DDB_ORACLE_SITE_1_PASSWORD",
+                "connection_timeout_seconds": 10,
+                "call_timeout_ms": 120000
+            }
         },
         "2": {
             "name": "Quan",
             "host": "127.0.0.1",
-            "port": 9002
+            "port": 9002,
+            "oracle": {
+                "host": "localhost",
+                "port": 1521,
+                "service_name": "xepdb1",
+                "username_env": "DDB_ORACLE_SITE_2_USER",
+                "password_env": "DDB_ORACLE_SITE_2_PASSWORD",
+                "connection_timeout_seconds": 10,
+                "call_timeout_ms": 120000
+            }
         },
         "3": {
             "name": "Nguyen",
             "host": "127.0.0.1",
-            "port": 9003
+            "port": 9003,
+            "oracle": {
+                "host": "localhost",
+                "port": 1521,
+                "service_name": "xepdb1",
+                "username_env": "DDB_ORACLE_SITE_3_USER",
+                "password_env": "DDB_ORACLE_SITE_3_PASSWORD",
+                "connection_timeout_seconds": 10,
+                "call_timeout_ms": 120000
+            }
         }
     }
 }
