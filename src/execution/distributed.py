@@ -95,7 +95,28 @@ def assemble(node,results):
         right,other=children[1]
         if set(columns)&set(right):raise ExecutionFailure('SQL_EXECUTION_ERROR')
         columns=columns+right
-        rows=[list(a)+list(b) for a in rows for b in other]
+        predicate=sqlglot.parse_one(node['condition'],read='oracle')
+        terms=[]
+        def keys(expression):
+            if isinstance(expression,exp.Paren):return keys(expression.this)
+            if isinstance(expression,exp.And):return keys(expression.this) and keys(expression.expression)
+            if not isinstance(expression,exp.EQ) or not isinstance(expression.this,exp.Column) or not isinstance(expression.expression,exp.Column):return False
+            a,b=expression.this.sql(),expression.expression.sql()
+            if a in right and b in columns[:len(columns)-len(right)]:a,b=b,a
+            if a not in columns[:len(columns)-len(right)] or b not in right:return False
+            terms.append((columns.index(a),right.index(b)));return True
+        if keys(predicate):
+            buckets={}
+            for row in other:
+                key=tuple(row[j] for i,j in terms)
+                if all(x is not None for x in key):buckets.setdefault(key,[]).append(row)
+            joined=[]
+            for row in rows:
+                key=tuple(row[i] for i,j in terms)
+                if all(x is not None for x in key):joined.extend(list(row)+list(b) for b in buckets.get(key,[]))
+            rows=joined
+        else:
+            raise ExecutionFailure('UNSUPPORTED_SQL','Only column equijoins are supported')
     if kind in ('JOIN','SELECTION'):
         predicate=sqlglot.parse_one(node['condition'],read='oracle')
         return columns,[r for r in rows if value(predicate,columns,r) is True]

@@ -36,7 +36,11 @@ class _Handler(socketserver.BaseRequestHandler):
                     response = create_error_response(
                         request, "NOT_IMPLEMENTED", "Remote SQL execution is not implemented"
                     )
-                send_message(measured, response, server.config.max_message_bytes)
+                try:
+                    send_message(measured, response, server.config.max_message_bytes)
+                except ValueError:
+                    response = create_error_response(request, "SERIALIZATION_ERROR", "Response cannot be encoded within the configured limit")
+                    send_message(measured, response, server.config.max_message_bytes)
                 record["status"] = response["message_type"]
             except (OSError, ValueError, ConnectionError, RecursionError) as exc:
                 record["error"] = str(exc)

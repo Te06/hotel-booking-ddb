@@ -23,6 +23,8 @@ class Database:
    else:
     db.execute(f'CREATE TABLE BOOKING_{self.site}({columns})')
     db.executemany(f'INSERT INTO BOOKING_{self.site} VALUES(?,?,?,?,?,?,?,?,?)',records[self.site])
+   db.execute(f'CREATE TABLE STAY_DETAILS_{self.site}(booking_id,arrival_month,arrival_day,adults,children,babies,weekend_nights,week_nights,reserved_room_type,meal)')
+   db.executemany(f'INSERT INTO STAY_DETAILS_{self.site} VALUES(?,?,?,?,?,?,?,?,?,?)',[(r[0],'January',1,2,None,0,1,1,'A','BB') for r in records[self.site]])
    cur=db.execute(task['sql'],task['parameters'])
    rows=[list(r) for r in cur.fetchall()]
    for row in rows:
