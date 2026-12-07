@@ -1,0 +1,30 @@
+
+-- =========================================================
+-- HOTEL BOOKING DISTRIBUTED DATABASE
+-- File: 00_create_schema.sql
+-- Scope: All three database sites
+-- Purpose: Create standardized Oracle schema
+-- Execution user: SYSTEM
+-- Execute inside the local PDB
+-- =========================================================
+
+SET VERIFY OFF
+
+-- Create application schema
+CREATE USER HOTEL_DDB
+IDENTIFIED BY "&schema_password"
+DEFAULT TABLESPACE USERS
+TEMPORARY TABLESPACE TEMP
+QUOTA 500M ON USERS;
+
+-- Grant required privileges
+GRANT CREATE SESSION,
+      CREATE TABLE,
+      CREATE VIEW,
+      CREATE PROCEDURE,
+      CREATE SEQUENCE
+TO HOTEL_DDB;
+
+UNDEFINE schema_password
+
+SET VERIFY ON
