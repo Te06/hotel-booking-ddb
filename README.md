@@ -453,3 +453,34 @@ checks ordered columns and bag-equivalent native rows, then calculates reduction
 Zero baselines are None (display N/A); negative reductions remain negative.
 Repeated runs report median time. Caller must ensure unchanged data throughout;
 no distributed snapshot isolation is claimed. Run pytest tests/test_comparison.py.
+
+## N7 terminal and N8 checklist
+
+Demo uses four deterministic booking records and three TCP loopback peers:
+`python -m src.cli --mode demo --site 1 --sql "SELECT booking_id,adr FROM BOOKING" --compare --stages`.
+Use `--limit 50` for display-only limits; complete underlying results remain intact.
+Use `--json` for machine-readable output. Omit --sql for interactive SELECT input.
+No automatic mock fallback exists. Planner trees/tasks are actual API outputs;
+no separate decomposition stage is fabricated beyond the exposed initial_tree.
+
+N8: upgrade each computer to the reviewed final feat/execution commit, install
+requirements.txt and database/requirements.txt, configure its ignored sites.local.json
+with current_site 1 (Thach), 2 (Quan), 3 (Nguyen), the Radmin IPs/ports listed above,
+and its own localhost Oracle HOTEL_DDB credentials using DDB_ORACLE_SITE_N_USER/
+DDB_ORACLE_SITE_N_PASSWORD environment variables. Confirm DB scripts and row counts.
+Start on EACH site: `python -m src.network.peer_server --config config/sites.local.json --oracle`.
+Start coordinator on EACH site: `python -m src.cli --mode oracle --config config/sites.local.json`.
+The config current_site controls Oracle mode; --site controls demo mode only.
+Site 1 PING --target 2 and 3; Site 2 PING --target 1 and 3; Site 3 PING --target 1 and 2
+using `python -m src.network.peer_client --config config/sites.local.json --target N`.
+Verify remote `SELECT booking_id FROM BOOKING WHERE country='USA'` from Site 1/2;
+verify three-site `SELECT booking_id,adr FROM BOOKING`, vertical reconstruction,
+then --compare with unchanged data. Expected global booking rows: 119390;
+USA subset requires CSV verification before claiming exact physical counts.
+Record commit, mode, site, timestamp, status, row count, actual byte counters and time.
+Stop one required peer and confirm ERROR with no partial-success rows. Restart it.
+Do not perform N8 until peers are ready; physical measurements are still pending.
+
+Loopback benchmark evidence (small SQLite fixtures): country USA query 2935 ->
+1342 bytes (54.28% reduction); booking_id/adr scan 2935 -> 2482 bytes (15.43%).
+HOTEL local replica 0 -> 0 bytes, N/A reduction. These are not VPN measurements.
