@@ -2,6 +2,7 @@
 -- =========================================================
 -- SITE 1 - SCHEMA VERIFICATION
 -- =========================================================
+SET SQLBLANKLINES ON
 
 SET LINESIZE 200
 SET PAGESIZE 100

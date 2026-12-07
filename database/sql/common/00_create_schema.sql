@@ -7,6 +7,7 @@
 -- Execution user: SYSTEM
 -- Execute inside the local PDB
 -- =========================================================
+SET SQLBLANKLINES ON
 
 SET VERIFY OFF
 

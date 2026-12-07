@@ -11,6 +11,7 @@
 -- TABLE 1: HOTEL
 -- Fragmentation type: Full Replication
 -- =========================================================
+SET SQLBLANKLINES ON
 
 CREATE TABLE HOTEL (
     hotel_id NUMBER(5),
