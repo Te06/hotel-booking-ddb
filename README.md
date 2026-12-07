@@ -431,3 +431,17 @@ Reproduction after secure credential setup: run the connector smoke and live
 pytest commands above. Official schema/data reports can be rerun as HOTEL_DDB
 using SQLPlus @database/sql/site3/02_verify_schema.sql and
 @database/sql/site3/03_verify_data.sql. Do not rerun creation/import on populated tables.
+
+## N5 distributed execution
+
+`src.execution.distributed` provides RemoteExecutor, SQLHandler, Coordinator and
+assembly for TASK_RESULT, EMPTY, UNION_ALL, INNER JOIN, SELECTION and PROJECTION.
+Coordinator uses bounded workers, native results, SQL three-valued predicates
+and coordinator-side actual TCP metrics. Failed tasks never produce partial success.
+PeerServer accepts an injected execution_handler; without it SQL stays NOT_IMPLEMENTED.
+Explicit Oracle-backed startup (only when intentionally deploying to N8):
+`python -m src.network.peer_server --config config/sites.local.json --oracle`.
+Development tests use loopback, not Radmin. No Oracle credentials are presently
+available; previous N4 9/9 live verification is historical and was not repeated.
+Run `python -m pytest tests/test_distributed_execution.py -q` for the isolated
+three-peer TCP tests, using actual planner outputs and SQLite fixture executors.

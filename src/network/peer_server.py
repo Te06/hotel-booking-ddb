@@ -30,6 +30,8 @@ class _Handler(socketserver.BaseRequestHandler):
                 record["request_id"] = request["request_id"]
                 if request["message_type"] == "PING":
                     response = create_response(request, "PONG")
+                elif server.execution_handler is not None:
+                    response = create_response(request, "SQL_RESULT", server.execution_handler(request["payload"]))
                 else:
                     response = create_error_response(
                         request, "NOT_IMPLEMENTED", "Remote SQL execution is not implemented"
@@ -55,7 +57,8 @@ class PeerServer(socketserver.ThreadingTCPServer):
     daemon_threads = False
     block_on_close = True
 
-    def __init__(self, config, *, bind_address=None):
+    def __init__(self, config, *, bind_address=None, execution_handler=None):
+        self.execution_handler = execution_handler
         self.config = config
         self.lock = threading.Lock()
         self.history = deque(maxlen=1000)
@@ -137,9 +140,18 @@ class PeerServer(socketserver.ThreadingTCPServer):
 def main():
     parser = argparse.ArgumentParser(description="Run the peer TCP server")
     parser.add_argument("--config", default="config/sites.local.json")
+    parser.add_argument("--oracle", action="store_true", help="Explicitly enable local Oracle execution")
     args = parser.parse_args()
     try:
-        with PeerServer(load_config(args.config)) as server:
+        config = load_config(args.config)
+        handler = None
+        if args.oracle:
+            from src.execution.distributed import SQLHandler
+            from src.execution.local_executor import LocalQueryExecutor
+            from src.db_connector.oracle_config import load_oracle_config
+            from src.db_connector.oracle_connector import OracleConnector
+            handler = SQLHandler(LocalQueryExecutor(OracleConnector(load_oracle_config(args.config))), config.current_site)
+        with PeerServer(config, execution_handler=handler) as server:
             print(f"Site {server.config.current_site} listening on {server.server_address}", flush=True)
             try:
                 server.stopping.wait()
