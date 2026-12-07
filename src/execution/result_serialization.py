@@ -130,7 +130,10 @@ def encode_result(result):
 
 
 def decode_result(result):
-    return _convert_result(result, decode_value)
+    try:
+        return _convert_result(result, decode_value)
+    except SerializationError:
+        raise DeserializationError("Invalid wire task result") from None
 
 
 def encode_parameters(parameters):

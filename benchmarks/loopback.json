@@ -1,0 +1,1202 @@
+{
+  "environment": "mock SQLite fixtures, real TCP loopback; four bookings, no Oracle or physical VPN",
+  "reports": [
+    {
+      "site": 1,
+      "sql": "SELECT hotel_id FROM HOTEL",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "involved_sites": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "accessed_fragments": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_rows_received": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "network_bytes_sent": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "network_bytes_received": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "total_network_bytes": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "execution_time_ms": {
+          "baseline": 0.995149999653222,
+          "optimized": 0.7205499987321673,
+          "reduction_percent": 27.59383017803789
+        }
+      }
+    },
+    {
+      "site": 1,
+      "sql": "SELECT booking_id FROM BOOKING WHERE country='USA'",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 1,
+          "reduction_percent": 50.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 1,
+          "reduction_percent": 75.0
+        },
+        "remote_rows_received": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "network_bytes_sent": {
+          "baseline": 1850,
+          "optimized": 652,
+          "reduction_percent": 64.75675675675676
+        },
+        "network_bytes_received": {
+          "baseline": 1085,
+          "optimized": 280,
+          "reduction_percent": 74.19354838709677
+        },
+        "total_network_bytes": {
+          "baseline": 2935,
+          "optimized": 932,
+          "reduction_percent": 68.24531516183986
+        },
+        "execution_time_ms": {
+          "baseline": 8.095750001302804,
+          "optimized": 3.706699999384,
+          "reduction_percent": 54.21424823163387
+        }
+      }
+    },
+    {
+      "site": 1,
+      "sql": "SELECT booking_id,adr FROM BOOKING",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 3,
+          "reduction_percent": 0.0
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 2,
+          "reduction_percent": 0.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 3,
+          "reduction_percent": 0.0
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 3,
+          "reduction_percent": 25.0
+        },
+        "remote_rows_received": {
+          "baseline": 3,
+          "optimized": 3,
+          "reduction_percent": 0.0
+        },
+        "network_bytes_sent": {
+          "baseline": 1850,
+          "optimized": 1372,
+          "reduction_percent": 25.83783783783784
+        },
+        "network_bytes_received": {
+          "baseline": 1085,
+          "optimized": 694,
+          "reduction_percent": 36.036866359447004
+        },
+        "total_network_bytes": {
+          "baseline": 2935,
+          "optimized": 2066,
+          "reduction_percent": 29.60817717206133
+        },
+        "execution_time_ms": {
+          "baseline": 7.346050000705873,
+          "optimized": 9.186299999782932,
+          "reduction_percent": -25.050877667593223
+        }
+      }
+    },
+    {
+      "site": 1,
+      "sql": "SELECT booking_id FROM BOOKING WHERE country='PRT' OR country='GBR'",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 1,
+          "reduction_percent": 50.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 2,
+          "reduction_percent": 50.0
+        },
+        "remote_rows_received": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "network_bytes_sent": {
+          "baseline": 1850,
+          "optimized": 838,
+          "reduction_percent": 54.7027027027027
+        },
+        "network_bytes_received": {
+          "baseline": 1085,
+          "optimized": 280,
+          "reduction_percent": 74.19354838709677
+        },
+        "total_network_bytes": {
+          "baseline": 2935,
+          "optimized": 1118,
+          "reduction_percent": 61.90800681431005
+        },
+        "execution_time_ms": {
+          "baseline": 9.272400000554626,
+          "optimized": 5.645800001730095,
+          "reduction_percent": 39.111772557348765
+        }
+      }
+    },
+    {
+      "site": 1,
+      "sql": "SELECT booking_id FROM BOOKING WHERE NOT(country='PRT')",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 2,
+          "reduction_percent": 0.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 2,
+          "reduction_percent": 50.0
+        },
+        "remote_rows_received": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "network_bytes_sent": {
+          "baseline": 1850,
+          "optimized": 1460,
+          "reduction_percent": 21.08108108108108
+        },
+        "network_bytes_received": {
+          "baseline": 1085,
+          "optimized": 560,
+          "reduction_percent": 48.38709677419355
+        },
+        "total_network_bytes": {
+          "baseline": 2935,
+          "optimized": 2020,
+          "reduction_percent": 31.175468483816015
+        },
+        "execution_time_ms": {
+          "baseline": 11.585099999138038,
+          "optimized": 16.901950000828947,
+          "reduction_percent": -45.893863687723865
+        }
+      }
+    },
+    {
+      "site": 1,
+      "sql": "SELECT booking_id FROM BOOKING WHERE country='USA' AND adr>15",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 1,
+          "reduction_percent": 50.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 2,
+          "reduction_percent": 50.0
+        },
+        "remote_rows_received": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "network_bytes_sent": {
+          "baseline": 1850,
+          "optimized": 1108,
+          "reduction_percent": 40.10810810810811
+        },
+        "network_bytes_received": {
+          "baseline": 1085,
+          "optimized": 280,
+          "reduction_percent": 74.19354838709677
+        },
+        "total_network_bytes": {
+          "baseline": 2935,
+          "optimized": 1388,
+          "reduction_percent": 52.70868824531516
+        },
+        "execution_time_ms": {
+          "baseline": 8.908199999495992,
+          "optimized": 19.127499997921404,
+          "reduction_percent": -114.71790035027954
+        }
+      }
+    },
+    {
+      "site": 1,
+      "sql": "SELECT b.booking_id,s.adults FROM BOOKING b INNER JOIN STAY_DETAILS s ON b.booking_id=s.booking_id",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 6,
+          "optimized": 6,
+          "reduction_percent": 0.0
+        },
+        "local_tasks": {
+          "baseline": 2,
+          "optimized": 2,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 4,
+          "optimized": 4,
+          "reduction_percent": 0.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 3,
+          "reduction_percent": 0.0
+        },
+        "accessed_fragments": {
+          "baseline": 7,
+          "optimized": 6,
+          "reduction_percent": 14.285714285714285
+        },
+        "remote_rows_received": {
+          "baseline": 6,
+          "optimized": 6,
+          "reduction_percent": 0.0
+        },
+        "network_bytes_sent": {
+          "baseline": 3098,
+          "optimized": 2442,
+          "reduction_percent": 21.174951581665592
+        },
+        "network_bytes_received": {
+          "baseline": 1903,
+          "optimized": 1132,
+          "reduction_percent": 40.51497635312664
+        },
+        "total_network_bytes": {
+          "baseline": 5001,
+          "optimized": 3574,
+          "reduction_percent": 28.534293141371727
+        },
+        "execution_time_ms": {
+          "baseline": 14.015650001965696,
+          "optimized": 18.96380000107456,
+          "reduction_percent": -35.30446321372812
+        }
+      }
+    },
+    {
+      "site": 2,
+      "sql": "SELECT hotel_id FROM HOTEL",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "involved_sites": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "accessed_fragments": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_rows_received": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "network_bytes_sent": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "network_bytes_received": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "total_network_bytes": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "execution_time_ms": {
+          "baseline": 0.771250000980217,
+          "optimized": 0.7632500000909204,
+          "reduction_percent": 1.0372772614754067
+        }
+      }
+    },
+    {
+      "site": 2,
+      "sql": "SELECT booking_id FROM BOOKING WHERE country='USA'",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 1,
+          "reduction_percent": 50.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 1,
+          "reduction_percent": 75.0
+        },
+        "remote_rows_received": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "network_bytes_sent": {
+          "baseline": 1850,
+          "optimized": 652,
+          "reduction_percent": 64.75675675675676
+        },
+        "network_bytes_received": {
+          "baseline": 1085,
+          "optimized": 280,
+          "reduction_percent": 74.19354838709677
+        },
+        "total_network_bytes": {
+          "baseline": 2935,
+          "optimized": 932,
+          "reduction_percent": 68.24531516183986
+        },
+        "execution_time_ms": {
+          "baseline": 7.980600001246785,
+          "optimized": 11.332850001053885,
+          "reduction_percent": -42.0049870847228
+        }
+      }
+    },
+    {
+      "site": 2,
+      "sql": "SELECT booking_id,adr FROM BOOKING",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 3,
+          "reduction_percent": 0.0
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 2,
+          "reduction_percent": 0.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 3,
+          "reduction_percent": 0.0
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 3,
+          "reduction_percent": 25.0
+        },
+        "remote_rows_received": {
+          "baseline": 3,
+          "optimized": 3,
+          "reduction_percent": 0.0
+        },
+        "network_bytes_sent": {
+          "baseline": 1850,
+          "optimized": 1372,
+          "reduction_percent": 25.83783783783784
+        },
+        "network_bytes_received": {
+          "baseline": 1085,
+          "optimized": 694,
+          "reduction_percent": 36.036866359447004
+        },
+        "total_network_bytes": {
+          "baseline": 2935,
+          "optimized": 2066,
+          "reduction_percent": 29.60817717206133
+        },
+        "execution_time_ms": {
+          "baseline": 7.775699999911012,
+          "optimized": 6.798100001105922,
+          "reduction_percent": 12.57250149589462
+        }
+      }
+    },
+    {
+      "site": 2,
+      "sql": "SELECT booking_id FROM BOOKING WHERE country='PRT' OR country='GBR'",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 1,
+          "reduction_percent": 50.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 2,
+          "reduction_percent": 50.0
+        },
+        "remote_rows_received": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "network_bytes_sent": {
+          "baseline": 1850,
+          "optimized": 838,
+          "reduction_percent": 54.7027027027027
+        },
+        "network_bytes_received": {
+          "baseline": 1085,
+          "optimized": 280,
+          "reduction_percent": 74.19354838709677
+        },
+        "total_network_bytes": {
+          "baseline": 2935,
+          "optimized": 1118,
+          "reduction_percent": 61.90800681431005
+        },
+        "execution_time_ms": {
+          "baseline": 12.249549998159637,
+          "optimized": 4.48809999943478,
+          "reduction_percent": 63.361103060038374
+        }
+      }
+    },
+    {
+      "site": 2,
+      "sql": "SELECT booking_id FROM BOOKING WHERE NOT(country='PRT')",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 1,
+          "reduction_percent": 50.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 2,
+          "reduction_percent": 50.0
+        },
+        "remote_rows_received": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "network_bytes_sent": {
+          "baseline": 1850,
+          "optimized": 658,
+          "reduction_percent": 64.43243243243244
+        },
+        "network_bytes_received": {
+          "baseline": 1085,
+          "optimized": 280,
+          "reduction_percent": 74.19354838709677
+        },
+        "total_network_bytes": {
+          "baseline": 2935,
+          "optimized": 938,
+          "reduction_percent": 68.04088586030664
+        },
+        "execution_time_ms": {
+          "baseline": 12.279250000574393,
+          "optimized": 9.719499999846448,
+          "reduction_percent": 20.846142888272542
+        }
+      }
+    },
+    {
+      "site": 2,
+      "sql": "SELECT booking_id FROM BOOKING WHERE country='USA' AND adr>15",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 1,
+          "reduction_percent": 50.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 2,
+          "reduction_percent": 50.0
+        },
+        "remote_rows_received": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "network_bytes_sent": {
+          "baseline": 1850,
+          "optimized": 1108,
+          "reduction_percent": 40.10810810810811
+        },
+        "network_bytes_received": {
+          "baseline": 1085,
+          "optimized": 280,
+          "reduction_percent": 74.19354838709677
+        },
+        "total_network_bytes": {
+          "baseline": 2935,
+          "optimized": 1388,
+          "reduction_percent": 52.70868824531516
+        },
+        "execution_time_ms": {
+          "baseline": 7.535300001109135,
+          "optimized": 16.61074999901757,
+          "reduction_percent": -120.43913310117185
+        }
+      }
+    },
+    {
+      "site": 2,
+      "sql": "SELECT b.booking_id,s.adults FROM BOOKING b INNER JOIN STAY_DETAILS s ON b.booking_id=s.booking_id",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 6,
+          "optimized": 6,
+          "reduction_percent": 0.0
+        },
+        "local_tasks": {
+          "baseline": 2,
+          "optimized": 2,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 4,
+          "optimized": 4,
+          "reduction_percent": 0.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 3,
+          "reduction_percent": 0.0
+        },
+        "accessed_fragments": {
+          "baseline": 7,
+          "optimized": 6,
+          "reduction_percent": 14.285714285714285
+        },
+        "remote_rows_received": {
+          "baseline": 6,
+          "optimized": 6,
+          "reduction_percent": 0.0
+        },
+        "network_bytes_sent": {
+          "baseline": 3098,
+          "optimized": 2442,
+          "reduction_percent": 21.174951581665592
+        },
+        "network_bytes_received": {
+          "baseline": 1903,
+          "optimized": 1132,
+          "reduction_percent": 40.51497635312664
+        },
+        "total_network_bytes": {
+          "baseline": 5001,
+          "optimized": 3574,
+          "reduction_percent": 28.534293141371727
+        },
+        "execution_time_ms": {
+          "baseline": 14.262500000768341,
+          "optimized": 13.263049999295617,
+          "reduction_percent": 7.007537257976384
+        }
+      }
+    },
+    {
+      "site": 3,
+      "sql": "SELECT hotel_id FROM HOTEL",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "involved_sites": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "accessed_fragments": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_rows_received": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "network_bytes_sent": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "network_bytes_received": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "total_network_bytes": {
+          "baseline": 0,
+          "optimized": 0,
+          "reduction_percent": null
+        },
+        "execution_time_ms": {
+          "baseline": 1.0015500010922551,
+          "optimized": 0.8842499992169905,
+          "reduction_percent": 11.711846812175262
+        }
+      }
+    },
+    {
+      "site": 3,
+      "sql": "SELECT booking_id FROM BOOKING WHERE country='USA'",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 1,
+          "reduction_percent": 75.0
+        },
+        "remote_rows_received": {
+          "baseline": 2,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "network_bytes_sent": {
+          "baseline": 1584,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "network_bytes_received": {
+          "baseline": 1018,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "total_network_bytes": {
+          "baseline": 2602,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "execution_time_ms": {
+          "baseline": 20.26174999809882,
+          "optimized": 0.934449999476783,
+          "reduction_percent": 95.38810813693553
+        }
+      }
+    },
+    {
+      "site": 3,
+      "sql": "SELECT booking_id,adr FROM BOOKING",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 3,
+          "reduction_percent": 0.0
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 2,
+          "reduction_percent": 0.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 3,
+          "reduction_percent": 0.0
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 3,
+          "reduction_percent": 25.0
+        },
+        "remote_rows_received": {
+          "baseline": 2,
+          "optimized": 2,
+          "reduction_percent": 0.0
+        },
+        "network_bytes_sent": {
+          "baseline": 1584,
+          "optimized": 1522,
+          "reduction_percent": 3.9141414141414144
+        },
+        "network_bytes_received": {
+          "baseline": 1018,
+          "optimized": 656,
+          "reduction_percent": 35.55992141453831
+        },
+        "total_network_bytes": {
+          "baseline": 2602,
+          "optimized": 2178,
+          "reduction_percent": 16.295157571099157
+        },
+        "execution_time_ms": {
+          "baseline": 7.0004499993956415,
+          "optimized": 7.348399998591049,
+          "reduction_percent": -4.970394749272492
+        }
+      }
+    },
+    {
+      "site": 3,
+      "sql": "SELECT booking_id FROM BOOKING WHERE country='PRT' OR country='GBR'",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 2,
+          "reduction_percent": 0.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 2,
+          "reduction_percent": 50.0
+        },
+        "remote_rows_received": {
+          "baseline": 2,
+          "optimized": 2,
+          "reduction_percent": 0.0
+        },
+        "network_bytes_sent": {
+          "baseline": 1584,
+          "optimized": 1676,
+          "reduction_percent": -5.808080808080808
+        },
+        "network_bytes_received": {
+          "baseline": 1018,
+          "optimized": 560,
+          "reduction_percent": 44.9901768172888
+        },
+        "total_network_bytes": {
+          "baseline": 2602,
+          "optimized": 2236,
+          "reduction_percent": 14.066102997694083
+        },
+        "execution_time_ms": {
+          "baseline": 10.767699999632896,
+          "optimized": 14.778549999391544,
+          "reduction_percent": -37.248901807214075
+        }
+      }
+    },
+    {
+      "site": 3,
+      "sql": "SELECT booking_id FROM BOOKING WHERE NOT(country='PRT')",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 1,
+          "reduction_percent": 50.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 2,
+          "reduction_percent": 33.33333333333333
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 2,
+          "reduction_percent": 50.0
+        },
+        "remote_rows_received": {
+          "baseline": 2,
+          "optimized": 1,
+          "reduction_percent": 50.0
+        },
+        "network_bytes_sent": {
+          "baseline": 1584,
+          "optimized": 802,
+          "reduction_percent": 49.368686868686865
+        },
+        "network_bytes_received": {
+          "baseline": 1018,
+          "optimized": 280,
+          "reduction_percent": 72.4950884086444
+        },
+        "total_network_bytes": {
+          "baseline": 2602,
+          "optimized": 1082,
+          "reduction_percent": 58.41660261337432
+        },
+        "execution_time_ms": {
+          "baseline": 7.684799998969538,
+          "optimized": 16.64080000045942,
+          "reduction_percent": -116.54174477788364
+        }
+      }
+    },
+    {
+      "site": 3,
+      "sql": "SELECT booking_id FROM BOOKING WHERE country='USA' AND adr>15",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "local_tasks": {
+          "baseline": 1,
+          "optimized": 1,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 2,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 1,
+          "reduction_percent": 66.66666666666666
+        },
+        "accessed_fragments": {
+          "baseline": 4,
+          "optimized": 2,
+          "reduction_percent": 50.0
+        },
+        "remote_rows_received": {
+          "baseline": 2,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "network_bytes_sent": {
+          "baseline": 1584,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "network_bytes_received": {
+          "baseline": 1018,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "total_network_bytes": {
+          "baseline": 2602,
+          "optimized": 0,
+          "reduction_percent": 100.0
+        },
+        "execution_time_ms": {
+          "baseline": 26.338549998399685,
+          "optimized": 1.2591499998961808,
+          "reduction_percent": 95.21936477151291
+        }
+      }
+    },
+    {
+      "site": 3,
+      "sql": "SELECT b.booking_id,s.adults FROM BOOKING b INNER JOIN STAY_DETAILS s ON b.booking_id=s.booking_id",
+      "equivalent": true,
+      "metrics": {
+        "total_tasks": {
+          "baseline": 6,
+          "optimized": 6,
+          "reduction_percent": 0.0
+        },
+        "local_tasks": {
+          "baseline": 2,
+          "optimized": 2,
+          "reduction_percent": 0.0
+        },
+        "remote_tasks": {
+          "baseline": 4,
+          "optimized": 4,
+          "reduction_percent": 0.0
+        },
+        "involved_sites": {
+          "baseline": 3,
+          "optimized": 3,
+          "reduction_percent": 0.0
+        },
+        "accessed_fragments": {
+          "baseline": 7,
+          "optimized": 6,
+          "reduction_percent": 14.285714285714285
+        },
+        "remote_rows_received": {
+          "baseline": 4,
+          "optimized": 4,
+          "reduction_percent": 0.0
+        },
+        "network_bytes_sent": {
+          "baseline": 2874,
+          "optimized": 2562,
+          "reduction_percent": 10.855949895615867
+        },
+        "network_bytes_received": {
+          "baseline": 1798,
+          "optimized": 1122,
+          "reduction_percent": 37.59733036707453
+        },
+        "total_network_bytes": {
+          "baseline": 4672,
+          "optimized": 3684,
+          "reduction_percent": 21.147260273972606
+        },
+        "execution_time_ms": {
+          "baseline": 14.175299998896662,
+          "optimized": 14.485199999398901,
+          "reduction_percent": -2.186197121234543
+        }
+      }
+    }
+  ]
+}

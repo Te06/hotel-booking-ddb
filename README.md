@@ -84,8 +84,9 @@ Under active development.
 The initial query engine metadata, query tree structures,
 and execution plan structures have been implemented.
 
-Local Oracle connection and query execution are implemented. Live project
-database integration and distributed execution remain pending.
+Local Oracle and distributed execution are implemented. Site 3 Oracle live
+acceptance passed in N4; distributed fixture verification uses real TCP loopback.
+Physical three-site acceptance remains pending N8.
 
 ## Peer Communication (N3.4 / N3.5)
 
@@ -431,3 +432,86 @@ Reproduction after secure credential setup: run the connector smoke and live
 pytest commands above. Official schema/data reports can be rerun as HOTEL_DDB
 using SQLPlus @database/sql/site3/02_verify_schema.sql and
 @database/sql/site3/03_verify_data.sql. Do not rerun creation/import on populated tables.
+
+## N5 distributed execution
+
+`src.execution.distributed` provides RemoteExecutor, SQLHandler, Coordinator and
+assembly for TASK_RESULT, EMPTY, UNION_ALL, INNER JOIN, SELECTION and PROJECTION.
+Coordinator uses bounded workers, native results, SQL three-valued predicates
+and coordinator-side actual TCP metrics. Failed tasks never produce partial success.
+PeerServer accepts an injected execution_handler; without it SQL stays NOT_IMPLEMENTED.
+Explicit Oracle-backed startup (only when intentionally deploying to N8):
+`python -m src.network.peer_server --config config/sites.local.json --oracle`.
+Development tests use loopback, not Radmin. No Oracle credentials are presently
+available; previous N4 9/9 live verification is historical and was not repeated.
+Run `python -m pytest tests/test_distributed_execution.py -q` for the isolated
+three-peer TCP tests, using actual planner outputs and SQLite fixture executors.
+
+## N6 comparison
+
+comparison.compare uses both actual planner outputs, executes them sequentially,
+checks ordered columns and bag-equivalent native rows, then calculates reductions.
+Zero baselines are None (display N/A); negative reductions remain negative.
+Repeated runs report median time. Caller must ensure unchanged data throughout;
+no distributed snapshot isolation is claimed. Run pytest tests/test_comparison.py.
+
+## N7 terminal and N8 checklist
+
+Demo uses four deterministic booking records and three TCP loopback peers:
+`python -m src.cli --mode demo --site 1 --sql "SELECT booking_id,adr FROM BOOKING" --compare --stages`.
+Use `--limit 50` for display-only limits; complete underlying results remain intact.
+Use `--json` for machine-readable output. Omit --sql for interactive SELECT input.
+No automatic mock fallback exists. Planner trees/tasks are actual API outputs;
+no separate decomposition stage is fabricated beyond the exposed initial_tree.
+
+N8: upgrade each computer to the reviewed final feat/execution commit, install
+requirements.txt and database/requirements.txt, configure its ignored sites.local.json
+with current_site 1 (Thach), 2 (Quan), 3 (Nguyen), the Radmin IPs/ports listed above,
+and its own localhost Oracle HOTEL_DDB credentials using DDB_ORACLE_SITE_N_USER/
+DDB_ORACLE_SITE_N_PASSWORD environment variables. Confirm DB scripts and row counts.
+Start on EACH site: `python -m src.network.peer_server --config config/sites.local.json --oracle`.
+Start coordinator on EACH site: `python -m src.cli --mode oracle --config config/sites.local.json`.
+The config current_site controls Oracle mode; --site controls demo mode only.
+Site 1 PING --target 2 and 3; Site 2 PING --target 1 and 3; Site 3 PING --target 1 and 2
+using `python -m src.network.peer_client --config config/sites.local.json --target N`.
+Verify remote `SELECT booking_id FROM BOOKING WHERE country='USA'` from Site 1/2;
+verify three-site `SELECT booking_id,adr FROM BOOKING`, vertical reconstruction,
+then --compare with unchanged data. Expected global booking rows: 119390;
+USA subset is 2097 and PRT subset is 48590 in the current CSV; physical counts still require N8 verification.
+Record commit, mode, site, timestamp, status, row count, actual byte counters and time.
+Stop one required peer and confirm ERROR with no partial-success rows. Restart it.
+Do not perform N8 until peers are ready; physical measurements are still pending.
+
+Loopback benchmark evidence (small SQLite fixtures): country USA query 2935 ->
+1342 bytes (54.28% reduction); booking_id/adr scan 2935 -> 2482 bytes (15.43%).
+HOTEL local replica 0 -> 0 bytes, N/A reduction. These are not VPN measurements.
+
+## Final N5-N7 verification
+
+Quality gates: N5 32 new tests / 911 total (962eecd); N6 8 new / 919 total
+(55a8243); N7 16 new / 935 total (23fa493). Final integration adds ten checks
+including hash equijoin bags/NULLs, invalid remote payloads, accurate coordinator
+bytes against peer observations, explicit oversized-response errors and failed
+comparisons. Final regression: 945 passed. No physical distributed claims are made.
+Saved benchmark evidence: benchmarks/loopback.json, 21 equivalent baseline/optimized
+comparisons across three coordinator sites. Reproduce with
+`python -m scripts.benchmark_loopback > benchmark-output.json` (UTF-8 redirection
+recommended when saving JSON in Windows PowerShell).
+
+For N8, use the final reviewed integration commit after it has been pushed by
+explicit request. Each teammate can use the isolated worktree setup documented
+above. Site 1 uses current_site=1 / 26.190.201.25:9001; Site 2 uses 2 /
+26.171.222.139:9002; Site 3 uses 3 / 26.52.9.107:9003. In each terminal, set
+DDB_ORACLE_SITE_1_USER/PASSWORD (or SITE_2 / SITE_3) securely for that local
+HOTEL_DDB database. Passwords are never passed as CLI arguments. Only --oracle
+explicitly configures SQL handling on a peer; default peers remain PING-only.
+All sites must have matching Contract 1.1 codecs and Protocol 1.0 before N8.
+
+Limits: no distributed snapshot isolation; unchanged-data comparisons are an
+operator responsibility. Results and intermediate joins remain in memory.
+Only supported SELECT/INNER equijoin operations are implemented; unsupported
+assembly expressions fail explicitly. IP allowlisting is not cryptographic
+authentication; use the controlled private network and least-privilege Oracle
+accounts. Current Oracle listener is reachable, but credentials were unavailable
+for this batch, so historical N4 9/9 live acceptance was not repeated. N8 must
+verify physical faults, cross-site SQL, actual data equivalence and benchmarks.
