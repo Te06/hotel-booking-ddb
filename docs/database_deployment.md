@@ -141,12 +141,16 @@ Total physical rows: 271187.
 
 | Site   | Passed Tests | Failed Tests | Information |
 | ------ | -----------: | -----------: | ----------: |
-| Site 1 |           18 |            0 |           1 |
-| Site 2 |           22 |            0 |           1 |
-| Site 3 |           22 |            0 |           1 |
+| Site 1 |           19 |            0 |           0 |
+| Site 2 |           23 |            0 |           0 |
+| Site 3 |           23 |            0 |           0 |
 
-NULL children observations require comparison
-with the source fragments.
+NULL children values are preserved according to
+the original source fragments:
+
+- Site 1: 4 NULL values.
+- Site 2: 0 NULL values.
+- Site 3: 0 NULL values.
 
 ## 10. Security Rules
 

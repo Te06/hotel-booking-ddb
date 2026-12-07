@@ -35,3 +35,6 @@ config/*secrets*.json
 # Operating system files
 Thumbs.db
 .DS_Store
+
+# Generated Oracle data snapshots
+database/validation/snapshots/
