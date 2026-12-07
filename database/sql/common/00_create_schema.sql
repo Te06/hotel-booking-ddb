@@ -19,11 +19,13 @@ TEMPORARY TABLESPACE TEMP
 QUOTA 500M ON USERS;
 
 -- Grant required privileges
+-- Cấp các quyền cần thiết cho schema đồ án
 GRANT CREATE SESSION,
       CREATE TABLE,
       CREATE VIEW,
       CREATE PROCEDURE,
-      CREATE SEQUENCE
+      CREATE SEQUENCE,
+      CREATE DATABASE LINK
 TO HOTEL_DDB;
 
 UNDEFINE schema_password
