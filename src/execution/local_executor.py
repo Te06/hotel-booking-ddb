@@ -1,6 +1,7 @@
 """Execute one validated local task; no planning, remote dispatch or aggregation."""
 
 from time import perf_counter
+from datetime import datetime
 
 import oracledb
 
@@ -42,6 +43,10 @@ class LocalQueryExecutor:
                     # This is the first statement on a fresh connection, never on
                     # an existing caller transaction. No commits or DDL are issued.
                     cursor.execute("SET TRANSACTION READ ONLY")
+                    timestamp_binds = {name: (oracledb.DB_TYPE_TIMESTAMP_TZ if value.utcoffset() is not None else oracledb.DB_TYPE_TIMESTAMP)
+                                       for name, value in clean["parameters"].items() if isinstance(value, datetime)}
+                    if timestamp_binds:
+                        cursor.setinputsizes(**timestamp_binds)
                     cursor.execute(validated.sql, clean["parameters"], fetch_decimals=True)
                     description = cursor.description
                     if not description:

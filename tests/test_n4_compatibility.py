@@ -153,6 +153,7 @@ def test_native_typed_bind_parameters_are_forwarded(oracle_config, oracle_driver
     result = LocalQueryExecutor(OracleConnector(oracle_config, driver=oracle_driver)).execute(task)
     assert result["status"] == "SUCCESS"
     assert oracle_driver.executions[1][1] == params
+    assert oracle_driver.cursors[0].input_sizes["moment"] == oracledb.DB_TYPE_TIMESTAMP
     assert oracle_driver.executions[1][1]["rate"].as_tuple() == params["rate"].as_tuple()
 
 

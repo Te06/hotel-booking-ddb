@@ -117,6 +117,7 @@ def test_live_number_date_and_timestamp_driver_mapping(live_connector):
     with live_connector.connection() as connection:
         with closing_resource(connection.cursor()) as cursor:
             cursor.execute("SET TRANSACTION READ ONLY")
+            cursor.setinputsizes(moment=oracledb.DB_TYPE_TIMESTAMP)
             cursor.execute("SELECT CAST(:whole AS NUMBER(38,0)), CAST(:fraction AS NUMBER(38,8)), "
                            "CAST(:adr AS NUMBER(10,2)), CAST(:moment AS DATE), "
                            "CAST(:moment AS TIMESTAMP(6)) FROM dual",

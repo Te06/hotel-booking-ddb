@@ -409,3 +409,25 @@ Read-only verification commands after project deployment and credential setup:
 
 Automated verification uses injected Oracle drivers and actual planner output;
 physical PING/PONG remains deferred to N8. Live Oracle acceptance is separate.
+
+## Site 3 live deployment evidence (2026-12-07)
+
+Database scripts: f48270a, integrated from main 7799984 by merge 41ad32f.
+Official schema creation, Site 3 DDL and importer were executed on localhost:1521/XEPDB1.
+HOTEL_DDB did not previously exist; no existing data was overwritten.
+Schema verification: 4 tables, 4 primary keys, 3 foreign keys, 32 constraints,
+0 invalid constraints. Committed row counts: HOTEL 2; BOOKING_3A 32401;
+BOOKING_3B 32401; STAY_DETAILS_3 32401. Country NULL 488; children NULL 0.
+Quan's 03_verify_data.sql: 22 PASS, 0 FAIL, 1 INFO; overall PASS.
+Connector smoke: SUCCESS, Thin Mode. Live integration: 9 passed.
+A live test exposed default datetime binding as DATE, losing microseconds;
+explicit TIMESTAMP bind sizing now preserves them in local execution and tests.
+Automated regression: 879 passed. Temporary DPAPI credential file was removed;
+future sessions must supply the configured Oracle environment variables securely.
+No credentials are included in this evidence. N4 live acceptance passed on Site 3;
+remote EXECUTE_SQL stays disabled and physical peer integration remains N8.
+
+Reproduction after secure credential setup: run the connector smoke and live
+pytest commands above. Official schema/data reports can be rerun as HOTEL_DDB
+using SQLPlus @database/sql/site3/02_verify_schema.sql and
+@database/sql/site3/03_verify_data.sql. Do not rerun creation/import on populated tables.

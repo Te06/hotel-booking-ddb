@@ -29,6 +29,9 @@ class FakeCursor:
             raise self.driver.execute_error
         return self
 
+    def setinputsizes(self, **kwargs):
+        self.input_sizes = kwargs
+
     def fetchone(self):
         return self.driver.health_row
 
