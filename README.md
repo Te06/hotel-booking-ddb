@@ -445,3 +445,11 @@ Development tests use loopback, not Radmin. No Oracle credentials are presently
 available; previous N4 9/9 live verification is historical and was not repeated.
 Run `python -m pytest tests/test_distributed_execution.py -q` for the isolated
 three-peer TCP tests, using actual planner outputs and SQLite fixture executors.
+
+## N6 comparison
+
+comparison.compare uses both actual planner outputs, executes them sequentially,
+checks ordered columns and bag-equivalent native rows, then calculates reductions.
+Zero baselines are None (display N/A); negative reductions remain negative.
+Repeated runs report median time. Caller must ensure unchanged data throughout;
+no distributed snapshot isolation is claimed. Run pytest tests/test_comparison.py.
