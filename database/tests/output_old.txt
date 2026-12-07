@@ -1,0 +1,689 @@
+
+============================================================
+TABLE: HOTEL
+============================================================
+Rows: 2
+Columns: 2
+
+COLUMN NAMES:
+['hotel_id', 'hotel_name']
+
+DATA TYPES:
+hotel_id      int64
+hotel_name      str
+dtype: object
+
+FIRST 5 RECORDS:
+ hotel_id   hotel_name
+        1   City Hotel
+        2 Resort Hotel
+
+============================================================
+TABLE: BOOKING
+============================================================
+Rows: 119390
+Columns: 9
+
+COLUMN NAMES:
+['booking_id', 'hotel_id', 'arrival_year', 'country', 'customer_type', 'market_segment', 'lead_time', 'adr', 'is_canceled']
+
+DATA TYPES:
+booking_id          int64
+hotel_id            int64
+arrival_year        int64
+country               str
+customer_type         str
+market_segment        str
+lead_time           int64
+adr               float64
+is_canceled         int64
+dtype: object
+
+FIRST 5 RECORDS:
+ booking_id  hotel_id  arrival_year country customer_type market_segment  lead_time  adr  is_canceled
+          1         2          2015     PRT     Transient         Direct        342  0.0            0
+          2         2          2015     PRT     Transient         Direct        737  0.0            0
+          3         2          2015     GBR     Transient         Direct          7 75.0            0
+          4         2          2015     GBR     Transient      Corporate         13 75.0            0
+          5         2          2015     GBR     Transient      Online TA         14 98.0            0
+
+============================================================
+TABLE: STAY_DETAILS
+============================================================
+Rows: 119390
+Columns: 10
+
+COLUMN NAMES:
+['booking_id', 'arrival_month', 'arrival_day', 'adults', 'children', 'babies', 'weekend_nights', 'week_nights', 'reserved_room_type', 'meal']
+
+DATA TYPES:
+booking_id              int64
+arrival_month             str
+arrival_day             int64
+adults                  int64
+children              float64
+babies                  int64
+weekend_nights          int64
+week_nights             int64
+reserved_room_type        str
+meal                      str
+dtype: object
+
+FIRST 5 RECORDS:
+ booking_id arrival_month  arrival_day  adults  children  babies  weekend_nights  week_nights reserved_room_type meal
+          1          July            1       2       0.0       0               0            0                  C   BB
+          2          July            1       2       0.0       0               0            0                  C   BB
+          3          July            1       1       0.0       0               0            1                  A   BB
+          4          July            1       1       0.0       0               0            1                  A   BB
+          5          July            1       2       0.0       0               0            2                  A   BB
+
+============================================================
+MISSING VALUE ANALYSIS
+============================================================
+
+TABLE: HOTEL
+
+NULL VALUES:
+hotel_id      0
+hotel_name    0
+dtype: int64
+
+EMPTY STRINGS:
+hotel_id      0
+hotel_name    0
+dtype: int64
+
+WHITESPACE-ONLY STRINGS:
+hotel_id      0
+hotel_name    0
+dtype: int64
+
+RECORDS WITH MISSING VALUES:
+Total: 0
+Empty DataFrame
+Columns: [hotel_id, hotel_name]
+Index: []
+
+TABLE: BOOKING
+
+NULL VALUES:
+booking_id          0
+hotel_id            0
+arrival_year        0
+country           488
+customer_type       0
+market_segment      0
+lead_time           0
+adr                 0
+is_canceled         0
+dtype: int64
+
+EMPTY STRINGS:
+booking_id          0
+hotel_id            0
+arrival_year        0
+country           488
+customer_type       0
+market_segment      0
+lead_time           0
+adr                 0
+is_canceled         0
+dtype: int64
+
+WHITESPACE-ONLY STRINGS:
+booking_id        0
+hotel_id          0
+arrival_year      0
+country           0
+customer_type     0
+market_segment    0
+lead_time         0
+adr               0
+is_canceled       0
+dtype: int64
+
+RECORDS WITH MISSING VALUES:
+Total: 488
+ booking_id  hotel_id  arrival_year country customer_type market_segment  lead_time   adr  is_canceled
+         31         2          2015     NaN     Transient         Direct        118  62.0            0
+       4128         2          2016     NaN     Transient  Offline TA/TO          0   0.0            1
+       7093         2          2016     NaN     Transient      Corporate          8  73.0            1
+       7861         2          2016     NaN     Transient         Direct         39 159.0            1
+       8780         2          2016     NaN     Transient      Corporate          0  50.0            1
+       9377         2          2016     NaN         Group  Offline TA/TO          0   0.0            1
+       9611         2          2016     NaN     Transient      Corporate          4  30.0            1
+       9613         2          2016     NaN     Transient      Corporate          4  30.0            1
+      11263         2          2017     NaN     Transient  Offline TA/TO         87  48.0            1
+      11264         2          2017     NaN     Transient  Offline TA/TO         87  48.0            1
+
+TABLE: STAY_DETAILS
+
+NULL VALUES:
+booking_id            0
+arrival_month         0
+arrival_day           0
+adults                0
+children              4
+babies                0
+weekend_nights        0
+week_nights           0
+reserved_room_type    0
+meal                  0
+dtype: int64
+
+EMPTY STRINGS:
+booking_id            0
+arrival_month         0
+arrival_day           0
+adults                0
+children              4
+babies                0
+weekend_nights        0
+week_nights           0
+reserved_room_type    0
+meal                  0
+dtype: int64
+
+WHITESPACE-ONLY STRINGS:
+booking_id            0
+arrival_month         0
+arrival_day           0
+adults                0
+children              0
+babies                0
+weekend_nights        0
+week_nights           0
+reserved_room_type    0
+meal                  0
+dtype: int64
+
+RECORDS WITH MISSING VALUES:
+Total: 4
+ booking_id arrival_month  arrival_day  adults  children  babies  weekend_nights  week_nights reserved_room_type meal
+      40601        August            3       2       NaN       0               1            0                  B   BB
+      40668        August            5       2       NaN       0               0            2                  B   BB
+      40680        August            5       3       NaN       0               0            2                  B   BB
+      41161        August           13       2       NaN       0               2            5                  B   BB
+
+============================================================
+STRING LENGTH ANALYSIS
+============================================================
+
+TABLE: HOTEL
+
+Column: hotel_name
+Min length: 10
+Max length: 12
+Unique values: 2
+Longest values:
+['Resort Hotel']
+Distinct values:
+['City Hotel', 'Resort Hotel']
+
+TABLE: BOOKING
+
+Column: country
+Min length: 2
+Max length: 3
+Unique values: 177
+Longest values:
+['PRT', 'GBR', 'USA', 'ESP', 'IRL', 'FRA', 'ROU', 'NOR', 'OMN', 'ARG']
+
+Column: customer_type
+Min length: 5
+Max length: 15
+Unique values: 4
+Longest values:
+['Transient-Party']
+Distinct values:
+['Contract', 'Group', 'Transient', 'Transient-Party']
+
+Column: market_segment
+Min length: 6
+Max length: 13
+Unique values: 8
+Longest values:
+['Offline TA/TO', 'Complementary']
+Distinct values:
+['Aviation', 'Complementary', 'Corporate', 'Direct', 'Groups', 'Offline TA/TO', 'Online TA', 'Undefined']
+
+TABLE: STAY_DETAILS
+
+Column: arrival_month
+Min length: 3
+Max length: 9
+Unique values: 12
+Longest values:
+['September']
+Distinct values:
+['April', 'August', 'December', 'February', 'January', 'July', 'June', 'March', 'May', 'November', 'October', 'September']
+
+Column: reserved_room_type
+Min length: 1
+Max length: 1
+Unique values: 10
+Longest values:
+['C', 'A', 'D', 'E', 'G', 'F', 'H', 'L', 'P', 'B']
+Distinct values:
+['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L', 'P']
+
+Column: meal
+Min length: 2
+Max length: 9
+Unique values: 5
+Longest values:
+['Undefined']
+Distinct values:
+['BB', 'FB', 'HB', 'SC', 'Undefined']
+
+============================================================
+NUMERIC RANGE ANALYSIS
+============================================================
+
+TABLE: HOTEL
+
+Column: hotel_id
+Min value: 1
+Max value: 2
+Negative values: 0
+Zero values: 0
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+Distinct values:
+[1, 2]
+
+TABLE: BOOKING
+
+Column: booking_id
+Min value: 1
+Max value: 119390
+Negative values: 0
+Zero values: 0
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+
+Column: hotel_id
+Min value: 1
+Max value: 2
+Negative values: 0
+Zero values: 0
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+Distinct values:
+[1, 2]
+
+Column: arrival_year
+Min value: 2015
+Max value: 2017
+Negative values: 0
+Zero values: 0
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+Distinct values:
+[2015, 2016, 2017]
+
+Column: lead_time
+Min value: 0
+Max value: 737
+Negative values: 0
+Zero values: 6345
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+
+Column: adr
+Min value: -6.38
+Max value: 5400.0
+Negative values: 1
+Zero values: 1959
+NULL values: 0
+Non-integer values: 49516
+Max decimal places: 2
+
+Column: is_canceled
+Min value: 0
+Max value: 1
+Negative values: 0
+Zero values: 75166
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+Distinct values:
+[0, 1]
+
+TABLE: STAY_DETAILS
+
+Column: booking_id
+Min value: 1
+Max value: 119390
+Negative values: 0
+Zero values: 0
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+
+Column: arrival_day
+Min value: 1
+Max value: 31
+Negative values: 0
+Zero values: 0
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+
+Column: adults
+Min value: 0
+Max value: 55
+Negative values: 0
+Zero values: 403
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+Distinct values:
+[0, 1, 2, 3, 4, 5, 6, 10, 20, 26, 27, 40, 50, 55]
+
+Column: children
+Min value: 0.0
+Max value: 10.0
+Negative values: 0
+Zero values: 110796
+NULL values: 4
+Non-integer values: 0
+Max decimal places: 0
+Distinct values:
+[0.0, 1.0, 2.0, 3.0, 10.0]
+
+Column: babies
+Min value: 0
+Max value: 10
+Negative values: 0
+Zero values: 118473
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+Distinct values:
+[0, 1, 2, 9, 10]
+
+Column: weekend_nights
+Min value: 0
+Max value: 19
+Negative values: 0
+Zero values: 51998
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+Distinct values:
+[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 18, 19]
+
+Column: week_nights
+Min value: 0
+Max value: 50
+Negative values: 0
+Zero values: 7645
+NULL values: 0
+Non-integer values: 0
+Max decimal places: 0
+
+============================================================
+COUNTRY DISTRIBUTION ANALYSIS
+============================================================
+
+COUNTRY DISTRIBUTION:
+country
+PRT    48590
+GBR    12129
+FRA    10415
+ESP     8568
+DEU     7287
+ITA     3766
+IRL     3375
+BEL     2342
+BRA     2224
+NLD     2104
+USA     2097
+CHE     1730
+CN      1279
+AUT     1263
+SWE     1024
+CHN      999
+POL      919
+ISR      669
+RUS      632
+NOR      607
+ROU      500
+NaN      488
+FIN      447
+DNK      435
+AUS      426
+AGO      362
+LUX      287
+MAR      259
+TUR      248
+HUN      230
+ARG      214
+JPN      197
+CZE      171
+IND      152
+KOR      133
+GRC      128
+DZA      103
+SRB      101
+HRV      100
+MEX       85
+EST       83
+IRN       83
+LTU       81
+ZAF       80
+BGR       75
+NZL       74
+COL       71
+UKR       68
+MOZ       67
+CHL       65
+SVK       65
+THA       59
+SVN       57
+ISL       57
+LVA       55
+ARE       51
+CYP       51
+TWN       51
+SAU       48
+PHL       40
+TUN       39
+SGP       39
+IDN       35
+NGA       34
+URY       32
+EGY       32
+LBN       31
+HKG       29
+PER       29
+MYS       28
+ECU       27
+BLR       26
+VEN       26
+CPV       24
+GEO       22
+JOR       21
+CRI       19
+KAZ       19
+OMN       18
+GIB       18
+MLT       18
+AZE       17
+KWT       16
+MAC       16
+QAT       15
+PAK       14
+DOM       14
+IRQ       14
+BIH       13
+ALB       12
+PRI       12
+MDV       12
+BGD       12
+SEN       11
+MKD       10
+CMR       10
+BOL       10
+TJK        9
+GNB        9
+PAN        9
+JEY        8
+ARM        8
+CUB        8
+VNM        8
+LBY        8
+AND        7
+LKA        7
+MUS        7
+JAM        6
+CIV        6
+KEN        6
+CAF        5
+BHR        5
+SUR        5
+TZA        5
+MNE        5
+FRO        5
+ZWE        4
+UZB        4
+MCO        4
+GAB        4
+GHA        4
+PRY        4
+BRB        4
+GTM        4
+GGY        3
+SYR        3
+ETH        3
+BEN        3
+TMP        3
+LIE        3
+ZMB        2
+SYC        2
+COM        2
+UGA        2
+MWI        2
+TGO        2
+STP        2
+KNA        2
+RWA        2
+KHM        2
+IMN        2
+GLP        2
+MYT        2
+ABW        2
+SLV        2
+ATA        2
+LAO        2
+BWA        1
+SMR        1
+CYM        1
+FJI        1
+BDI        1
+PLW        1
+MDG        1
+NPL        1
+BHS        1
+DJI        1
+HND        1
+NIC        1
+VGB        1
+UMI        1
+MMR        1
+BFA        1
+MLI        1
+NAM        1
+AIA        1
+DMA        1
+PYF        1
+GUY        1
+LCA        1
+ASM        1
+MRT        1
+NCL        1
+KIR        1
+SDN        1
+ATF        1
+SLE        1
+
+Unique countries: 177
+NULL countries: 488
+
+FRAGMENTATION STATISTICS:
+Site 1 (PRT): 48,590 records (40.70%)
+Site 2 (GBR, FRA, ESP, DEU): 38,399 records (32.16%)
+Site 3 (Others + NULL): 32,401 records (27.14%)
+
+SITE 2 COUNTRY DETAILS:
+country
+GBR    12129
+FRA    10415
+ESP     8568
+DEU     7287
+
+ALLOCATION CHECK:
+Original records: 119,390
+Allocated records: 119,390
+Difference: 0
+NULL country records in Site 3: 488
+Unallocated records: 0
+Overlapping records: 0
+
+============================================================
+PRIMARY KEY VALIDATION
+============================================================
+
+TABLE: HOTEL
+Primary key: hotel_id
+Total records: 2
+Unique primary keys: 2
+NULL primary keys: 0
+Duplicate primary key rows: 0
+Duplicate full records: 0
+Validation status: PASS
+
+TABLE: BOOKING
+Primary key: booking_id
+Total records: 119,390
+Unique primary keys: 119,390
+NULL primary keys: 0
+Duplicate primary key rows: 0
+Duplicate full records: 0
+Validation status: PASS
+
+TABLE: STAY_DETAILS
+Primary key: booking_id
+Total records: 119,390
+Unique primary keys: 119,390
+NULL primary keys: 0
+Duplicate primary key rows: 0
+Duplicate full records: 0
+Validation status: PASS
+
+============================================================
+FOREIGN KEY VALIDATION
+============================================================
+
+FK 1: BOOKING.hotel_id -> HOTEL.hotel_id
+Invalid foreign keys: 0
+Validation status: PASS
+
+FK 2: STAY_DETAILS.booking_id -> BOOKING.booking_id
+Invalid foreign keys: 0
+Validation status: PASS
+
+============================================================
+ONE-TO-ONE RELATIONSHIP VALIDATION
+============================================================
+Total bookings: 119,390
+Total stay details: 119,390
+Bookings without stay details: 0
+Stay details without bookings: 0
+One-to-one relationship: PASS

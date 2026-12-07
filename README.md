@@ -439,3 +439,37 @@ Live Oracle tests are pending, not represented by the mocked test results.
 N5 may build on the local interfaces after codec/error vocabulary agreement;
 end-to-end database integration still depends on Quan's official schema,
 initialization scripts, physical tables and least-privilege project credentials.
+
+
+## Query Engine Documentation
+
+- [Query Engine Design](docs/query_engine_design.md)
+- [Query Engine Integration Guide](docs/query_engine_integration.md)
+- [Query Processing Pipeline](docs/query_processing_pipeline.mmd)
+- [Demonstration Queries](docs/demo_queries.sql)
+
+## Query Planning Demonstration
+
+Run the planning demonstration:
+
+    python -m scripts.run_demo --site 1
+
+Run from alternative coordinating sites:
+
+    python -m scripts.run_demo --site 2
+    python -m scripts.run_demo --site 3
+
+Simulate verified vertical fragmentation integrity:
+
+    python -m scripts.run_demo --site 1 --verified-vertical-keys
+
+The demonstration evaluates execution plan structures.
+It does not execute Oracle queries or measure network
+traffic.
+
+## Regression Testing
+
+    python -m pytest tests/ -q
+
+Recorded regression result on 2026-12-07:
+570 passing tests across the combined repository.

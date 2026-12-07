@@ -1,0 +1,33 @@
+
+flowchart TD
+    A[User SQL Query] --> B[SQL Parser]
+    B --> C[Semantic Validator]
+    C --> D[Query Decomposition]
+    D --> E[Initial Query Tree]
+
+    E --> F[Baseline Data Localization]
+    E --> G[General Query Optimization]
+
+    G --> G1[Selection Pushdown]
+    G1 --> G2[Projection Pushdown]
+    G2 --> H[Data Localization]
+
+    H --> I[Horizontal Fragment Reduction]
+    I --> J[Vertical Fragment Reduction]
+
+    F --> K[Baseline Plan Generation]
+    J --> L[Optimized Plan Generation]
+
+    K --> M[Distributed Execution Engine]
+    L --> M
+
+    M --> N1[Site 1 Oracle]
+    M --> N2[Site 2 Oracle]
+    M --> N3[Site 3 Oracle]
+
+    N1 --> O[Result Assembly]
+    N2 --> O
+    N3 --> O
+
+    O --> P[Result Equivalence Verification]
+    P --> Q[Optimization Metrics Comparison]
