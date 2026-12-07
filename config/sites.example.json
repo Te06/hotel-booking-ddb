@@ -1,0 +1,27 @@
+
+{
+    "protocol_version": "1.0",
+    "current_site": 1,
+    "network": {
+        "connection_timeout_seconds": 10,
+        "read_timeout_seconds": 120,
+        "max_message_bytes": 67108864
+    },
+    "sites": {
+        "1": {
+            "name": "Thach",
+            "host": "127.0.0.1",
+            "port": 9001
+        },
+        "2": {
+            "name": "Quan",
+            "host": "127.0.0.1",
+            "port": 9002
+        },
+        "3": {
+            "name": "Nguyen",
+            "host": "127.0.0.1",
+            "port": 9003
+        }
+    }
+}
