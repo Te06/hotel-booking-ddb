@@ -5,6 +5,7 @@
 -- File: 02_verify_schema.sql
 -- Purpose: Verify physical schema and constraints
 -- =========================================================
+SET SQLBLANKLINES ON
 
 SET LINESIZE 200
 SET PAGESIZE 100

@@ -10,6 +10,8 @@
 -- TABLE 1: HOTEL
 -- Full Replication
 
+SET SQLBLANKLINES ON
+
 CREATE TABLE HOTEL (
     hotel_id NUMBER(5),
     hotel_name VARCHAR2(50 CHAR) NOT NULL,
