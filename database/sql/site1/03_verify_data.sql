@@ -169,7 +169,7 @@ WITH test_results AS (
 
     SELECT 17,
            'NULL children records',
-           'OBSERVE',
+           '4',
            TO_CHAR(COUNT(*))
     FROM STAY_DETAILS_1
     WHERE children IS NULL
