@@ -169,3 +169,32 @@ local joins, and constraint status.
 Complete distributed reconstruction and comparison
 against all original dataset values will be performed
 during Phase Q5.
+
+## Stored Procedures and Distributed Data Access
+
+After completing schema creation and data import,
+each site can deploy the local stored procedures.
+
+Additional SQL scripts:
+
+- 04_create_procedures.sql
+- 05_verify_procedures.sql
+- 06_create_database_links.sql
+- 07_create_global_views.sql
+- 08_verify_global_views.sql
+
+Local procedure deployment does not require other
+sites to be online.
+
+Database Link and Global View verification requires
+the corresponding remote Oracle databases to be
+available.
+
+The expected distributed verification result is
+16/16 PASS per site.
+
+For procedure interfaces, transaction management,
+Database Link configuration, Global View reconstruction,
+and verification instructions, see:
+
+[PL/SQL Procedures and Global Views](database_procedures.md)
