@@ -1,4 +1,3 @@
-
 # Distributed Database Query Engine Service for Hotel Booking
 
 ## Project Overview
@@ -23,10 +22,10 @@ three physical database sites.
 
 ## Team Responsibilities
 
-| Member | Site | Responsibility |
-|---|---|---|
-| Thach | Site 1 | Query Engine and Query Optimization |
-| Quan | Site 2 | Oracle Database and Data Fragmentation |
+| Member | Site   | Responsibility                             |
+| ------ | ------ | ------------------------------------------ |
+| Thach  | Site 1 | Query Engine and Query Optimization        |
+| Quan   | Site 2 | Oracle Database and Data Fragmentation     |
 | Nguyen | Site 3 | Networking, Distributed Execution, and CLI |
 
 ## Project Structure
@@ -178,11 +177,11 @@ In the test worktree set `$siteId = 1` for Thach, `2` for Quan, or `3` for
 Nguyen, then run the common configuration block below. Nguyen may instead
 use the existing Site 3 configuration in the original checkout.
 
-| Computer | current_site | Local bind address |
-|---|---|---|
-| Thach | 1 | 26.190.201.25:9001 |
-| Quan | 2 | 26.171.222.139:9002 |
-| Nguyen | 3 | 26.52.9.107:9003 |
+| Computer | current_site | Local bind address  |
+| -------- | ------------ | ------------------- |
+| Thach    | 1            | 26.190.201.25:9001  |
+| Quan     | 2            | 26.171.222.139:9002 |
+| Nguyen   | 3            | 26.52.9.107:9003    |
 
 ```powershell
 $siteId = 1 # Thach: 1; Quan: 2; Nguyen: 3
@@ -252,13 +251,13 @@ Configuration errors exit nonzero with a diagnostic and may have no metrics.
   stop each server with Ctrl+C and check that it exits cleanly before restart.
 
 | Physical direction | Actual status | Sent bytes | Received bytes | Total bytes | Time ms | Evidence / timestamp |
-|---|---|---|---|---|---|---|
-| 1 -> 2 | PENDING | - | - | - | - | - |
-| 1 -> 3 | PENDING | - | - | - | - | - |
-| 2 -> 1 | PENDING | - | - | - | - | - |
-| 2 -> 3 | PENDING | - | - | - | - | - |
-| 3 -> 1 | PENDING | - | - | - | - | - |
-| 3 -> 2 | PENDING | - | - | - | - | - |
+| ------------------ | ------------- | ---------- | -------------- | ----------- | ------- | -------------------- |
+| 1 -> 2             | PENDING       | -          | -              | -           | -       | -                    |
+| 1 -> 3             | PENDING       | -          | -              | -           | -       | -                    |
+| 2 -> 1             | PENDING       | -          | -              | -           | -       | -                    |
+| 2 -> 3             | PENDING       | -          | -              | -           | -       | -                    |
+| 3 -> 1             | PENDING       | -          | -              | -           | -       | -                    |
+| 3 -> 2             | PENDING       | -          | -              | -           | -       | -                    |
 
 Limits: peer identity relies on private-network source IP, without encryption
 or cryptographic authentication. At most 64 active connections are admitted;
@@ -266,6 +265,7 @@ excess connections are closed, and socket timeouts apply per operation.
 Duplicate JSON keys and nonfinite numbers are rejected. No SQL is executed.
 Only mark N3.6 PASS after the actual three-computer checklist is completed.
 
+<<<<<<< Updated upstream
 ## N4: Oracle Connection and Local SELECT Execution
 
 The connector, local executor, SQL validator and candidate result codec have
@@ -276,6 +276,9 @@ schema NGUYEN is not assumed to be the project schema and is not accessed.
 Physical P2P integration is deferred to N8; N4 does not depend on other peers.
 
 ### Configuration and safe connection smoke test
+=======
+## Query Engine Documentation
+>>>>>>> Stashed changes
 
 `config/sites.example.json` adds an optional `oracle` object **inside each
 site**. Existing Network Module settings and interfaces are unchanged; PING
@@ -344,6 +347,7 @@ are read from the existing Query Engine metadata without changing that module:
 - Site 2: HOTEL, BOOKING_2, STAY_DETAILS_2.
 - Site 3: HOTEL, BOOKING_3A, BOOKING_3B, STAY_DETAILS_3.
 
+<<<<<<< Updated upstream
 SQLGlot parses Oracle SQL with errors enabled. A fail-closed AST allowlist
 permits one SELECT with projection/aliases, predicates with comparisons,
 AND/OR/NOT, parentheses, IS NULL, literal/bind IN lists and INNER equijoins.
@@ -515,3 +519,13 @@ authentication; use the controlled private network and least-privilege Oracle
 accounts. Current Oracle listener is reachable, but credentials were unavailable
 for this batch, so historical N4 9/9 live acceptance was not repeated. N8 must
 verify physical faults, cross-site SQL, actual data equivalence and benchmarks.
+=======
+Recorded regression result on 2026-12-07:
+570 passing tests across the combined repository.
+
+## Documentation
+
+- [Data Dictionary](docs/data_dictionary.md)
+- [Database Deployment](docs/database_deployment.md)
+- [PL/SQL Procedures and Global Views](docs/database_procedures.md)
+>>>>>>> Stashed changes
