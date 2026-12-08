@@ -179,19 +179,19 @@ use the existing Site 3 configuration in the original checkout.
 
 | Computer | current_site | Local bind address  |
 | -------- | ------------ | ------------------- |
-| Thach    | 1            | 26.190.201.25:9001  |
-| Quan     | 2            | 26.171.222.139:9002 |
-| Nguyen   | 3            | 26.52.9.107:9003    |
+| Thach    | 1            | SITE_1_VPN_IP:9001  |
+| Quan     | 2            | SITE_2_VPN_IP:9002 |
+| Nguyen   | 3            | SITE_3_VPN_IP:9003    |
 
 ```powershell
 $siteId = 1 # Thach: 1; Quan: 2; Nguyen: 3
 $peerSettings = Get-Content config/sites.example.json -Raw | ConvertFrom-Json
 $peerSettings.current_site = $siteId
-$peerSettings.sites.'1'.host = '26.190.201.25'
+$peerSettings.sites.'1'.host = 'SITE_1_VPN_IP'
 $peerSettings.sites.'1'.port = 9001
-$peerSettings.sites.'2'.host = '26.171.222.139'
+$peerSettings.sites.'2'.host = 'SITE_2_VPN_IP'
 $peerSettings.sites.'2'.port = 9002
-$peerSettings.sites.'3'.host = '26.52.9.107'
+$peerSettings.sites.'3'.host = 'SITE_3_VPN_IP'
 $peerSettings.sites.'3'.port = 9003
 $peerSettings | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 config/sites.local.json
 git check-ignore .venv/Scripts/python.exe config/sites.local.json
@@ -504,8 +504,8 @@ recommended when saving JSON in Windows PowerShell).
 
 For N8, use the final reviewed integration commit after it has been pushed by
 explicit request. Each teammate can use the isolated worktree setup documented
-above. Site 1 uses current_site=1 / 26.190.201.25:9001; Site 2 uses 2 /
-26.171.222.139:9002; Site 3 uses 3 / 26.52.9.107:9003. In each terminal, set
+above. Site 1 uses current_site=1 / SITE_1_VPN_IP:9001; Site 2 uses 2 /
+SITE_2_VPN_IP:9002; Site 3 uses 3 / SITE_3_VPN_IP:9003. In each terminal, set
 DDB_ORACLE_SITE_1_USER/PASSWORD (or SITE_2 / SITE_3) securely for that local
 HOTEL_DDB database. Passwords are never passed as CLI arguments. Only --oracle
 explicitly configures SQL handling on a peer; default peers remain PING-only.
@@ -547,7 +547,7 @@ not started. No physical peer or Oracle data was changed during this audit.
 | N5 assembly | TASK_RESULT, EMPTY, UNION_ALL, INNER column equijoin, SELECTION, PROJECTION; SQL three-valued logic, Decimal and bag duplicates |
 | N6 comparison | Actual baseline/optimized plans; per-run bag-equivalence; median elapsed time; real coordinator TCP byte counters |
 | N7 CLI | src.cli interactive/non-interactive, demo/oracle, stages, JSON, comparison and display limits |
-| N8 FT08 | Physical success reported by Thach; raw per-case evidence not found locally during audit |
+| N8 FT08 | 24 transcribed terminal outputs supplied by Thach: [FT08 evidence](docs/evidence/FT08_PHYSICAL_TEST_EVIDENCE.md); original machine-generated logs remain unavailable |
 | N9/handoff | Architecture, startup, troubleshooting, limitations and provenance documented here; coordinated FT09 final acceptance remains pending |
 
 Task dependencies are result-tree dependencies: SQL tasks are independent inputs;
@@ -640,14 +640,38 @@ Thach's FT08 report (team-reported, not independently reconstructed here):
 | Repeated benchmarks | 3/3 PASS; five runs; median time reduction 71.18-91.88%; speedup 3.47-12.32x |
 | Full BOOKING reconstruction / distributed JOIN | 119390 logical bookings / successful |
 
-No raw FT08 per-query JSON/log was found in the project evidence directories.
-The ranges above are not six invented individual measurements. Obtain Thach/
-Quan's actual queries/case IDs, coordinator/site/commit, row counts, sent/received
-bytes, all five timings and equivalence outputs to archive the physical evidence.
-Existing benchmarks/loopback.json is explicitly a small SQLite-fixture TCP
-benchmark, not the physical experiment. Historical local Oracle evidence remains
-in .pytest_cache/site3-final-2026-12-08; snapshots and logs stay excluded from Git.
-This audit's local evidence/provenance index is .pytest_cache/execution-final-audit.
+The detailed [FT08 physical evidence](docs/evidence/FT08_PHYSICAL_TEST_EVIDENCE.md)
+is now available: 24 transcribed terminal outputs provided by Thach, not original
+machine-generated raw logs. The public file differs from the internal original only by three VPN address substitutions and a privacy note. Public SHA-256:
+`5f549d00b973b0ce6645a067c5879feb05d6c2a2c5cd9eea4578989cccd49802`.
+The adjacent .gitattributes disables text normalization for this evidence only.
+Actual VPN addresses are replaced by SITE_1_VPN_IP / SITE_2_VPN_IP / SITE_3_VPN_IP for public sharing. The original internal copy is excluded from Git.
+
+Recorded groups: PING/PONG 6/6; remote SQL 3/3; distributed queries 3/3;
+coordinator rotation 3/3 execution and row-count checks; single-run equivalence
+6/6; repeated benchmark summaries 3/3. Total: 24 outputs, not 24 repetitions.
+BOOKING reconstruction returned 119390 rows; distributed JOIN returned 1311.
+Across six selected comparison cases: baseline 137808651 bytes, optimized
+7493442 bytes, saved 130315209 bytes, aggregate reduction 94.56%. Per-case traffic
+reduction is 79.30-100%; repeated median time reduction 71.18-91.88%, speedup
+3.47-12.32x. These selected cases are not universal performance guarantees.
+
+Qualifications retained from the original evidence:
+- Application P2P bytes exclude total VPN/OS traffic. Display limits do not
+  limit execution or transferred rows.
+- Rotation proves execution/equal counts, not independent full bag equivalence
+  across coordinators. Baseline/optimized equivalence does not prove source-data
+  correctness independently.
+- Repeated times use medians; other repeated metrics come from the final run.
+  Fixed baseline-first order may introduce cache bias.
+- B01's invocation, per-repetition metrics, original ICMP/TCP logs, exact physical
+  commit and full result datasets are unavailable.
+- Join-aware STAY_DETAILS pruning and single vertical fragment elimination were
+  not demonstrated. FT09 final acceptance has not started.
+
+Existing benchmarks/loopback.json remains small-fixture loopback evidence,
+separate from these physical outputs. Prior Site 3 Oracle 9/9 live validation and
+947-test regression evidence are preserved, not rerun for this documentation edit.
 
 ### Limitations and reserved FT09 acceptance
 
