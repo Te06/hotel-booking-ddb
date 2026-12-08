@@ -529,3 +529,145 @@ Recorded regression result on 2026-12-07:
 - [Database Deployment](docs/database_deployment.md)
 - [PL/SQL Procedures and Global Views](docs/database_procedures.md)
 >>>>>>> Stashed changes
+
+## Final Execution Layer audit and handoff (2026-12-08)
+
+This section supersedes earlier physical-integration-pending planning notes for
+FT08 status, but does not replace or reinterpret historical evidence. FT09 has
+not started. No physical peer or Oracle data was changed during this audit.
+
+### Requirement coverage and implementation boundaries
+
+| Original responsibility | Implemented interface and verification |
+|---|---|
+| N1 contracts | docs/communication_contract.md and docs/query_result_contract.md revision 1.1; protocol 1.0; fourteen shared error codes |
+| N2/N3 network | PeerConfig, PeerClient, PeerServer, framing and MeasuredSocket; loopback protocol/concurrency/cleanup/failure tests |
+| N4 local Oracle | OracleConnector, LocalQueryExecutor, sql_safety; historical Site 3 9/9 live tests and Q3-Q6 evidence |
+| N5 remote/coordinator | RemoteExecutor, SQLHandler, Coordinator; actual planner tasks, bounded workers, strict task/result correlation, required-task failure |
+| N5 assembly | TASK_RESULT, EMPTY, UNION_ALL, INNER column equijoin, SELECTION, PROJECTION; SQL three-valued logic, Decimal and bag duplicates |
+| N6 comparison | Actual baseline/optimized plans; per-run bag-equivalence; median elapsed time; real coordinator TCP byte counters |
+| N7 CLI | src.cli interactive/non-interactive, demo/oracle, stages, JSON, comparison and display limits |
+| N8 FT08 | Physical success reported by Thach; raw per-case evidence not found locally during audit |
+| N9/handoff | Architecture, startup, troubleshooting, limitations and provenance documented here; coordinated FT09 final acceptance remains pending |
+
+Task dependencies are result-tree dependencies: SQL tasks are independent inputs;
+assembly starts after required results succeed. There is no invented inter-task
+DAG beyond the agreed plan. Query Engine owns optimization, fragment pruning,
+replica selection and SQL generation. Network peers execute only their local
+Oracle task; Python dispatch does not use Database Links or Global Views.
+
+### Network and failure recovery audit
+
+- Four-byte unsigned big-endian length is UTF-8 JSON payload bytes only; actual
+  traffic counters include header plus payload. Max payload is configurable,
+  default 64 MiB. Duplicate JSON fields and NaN/Infinity/overflow floats are rejected.
+- Envelope version/request_id/type/sender/target are checked. RemoteExecutor also
+  checks SQL result task_id, site_id, columns, row width/count and typed values.
+  Typed JSON uses exactly `{"*type*":"decimal","value":"125.7500"}`.
+- Source IP must belong to a configured peer and match claimed sender_site.
+  PeerServer admits at most 64 active connections; coordinator workers default 4
+  and are bounded to 1..32. Connect/read timeouts default 10/120 seconds.
+- Each request uses an owned socket. Server close shuts down active sockets and
+  joins its worker resources. Truncated/invalid framing or unverifiable requests
+  close the connection; do not fabricate correlation for untrusted identifiers.
+- Oversized/unencodable valid responses attempt a small SERIALIZATION_ERROR
+  envelope; if even the error cannot be transmitted, the client reports failure.
+- Required-task failures suppress final successful rows and retain available
+  coordinator byte/time metrics. Oracle failures are sanitized and local codes
+  mapped to the fourteen shared codes at the network boundary.
+- Recovery means a subsequent explicit query creates fresh connections after
+  the cause is resolved. There is no automatic retry, failover, durable task
+  replay, distributed transaction or replica promotion. New targeted tests cover
+  refused-peer failure followed by successful reuse and incompatible UNION schema.
+- Oracle uses fresh owned connections, autocommit off, read-only transactions,
+  separately bound parameters, NUMBER Decimal fetching and explicit TIMESTAMP
+  bind sizing. Existing Oracle tests already cover cursor/connection failures.
+
+### Installation and operational commands
+
+Use the root virtual environment and install requirements.txt; dataset analysis
+also uses database/requirements.txt. Copy/adjust the existing site configuration
+as documented above, keeping Peer VPN addresses separate from localhost Oracle.
+N=1/2/3 selects DDB_ORACLE_SITE_N_USER/PASSWORD in that site's config. Load secrets
+in each actual startup terminal with Get-Credential; never put passwords in args.
+
+```powershell
+# Same-terminal secure Site 3 credential loading
+$c = Get-Credential -UserName HOTEL_DDB
+$env:DDB_ORACLE_SITE_3_USER = $c.UserName
+$env:DDB_ORACLE_SITE_3_PASSWORD = $c.GetNetworkCredential().Password
+Remove-Variable c
+.\.venv\Scripts\python.exe -m src.network.peer_server --config config/sites.local.json --oracle
+
+# A different terminal must load credentials independently before Oracle CLI
+.\.venv\Scripts\python.exe -m src.cli --mode oracle --config config/sites.local.json
+.\.venv\Scripts\python.exe -m src.cli --mode oracle --sql "SELECT booking_id,adr FROM BOOKING WHERE country='USA'" --stages --limit 20
+.\.venv\Scripts\python.exe -m src.cli --mode oracle --sql "SELECT booking_id,adr FROM BOOKING WHERE country='USA'" --compare --repeats 5 --json
+```
+
+Interactive commands are :site, :config and :exit; --help lists actual options.
+Demo mode is explicit and isolated: `python -m src.cli --mode demo --site 3`.
+It never substitutes fixture data after an Oracle failure. --limit affects only
+rendered rows, not query results or row_count. --json exports complete output;
+--stages shows actual exposed planner outputs, not fabricated internal stages.
+
+Troubleshooting: DB_CONFIG_ERROR requires loading the configured env variables
+in the process that launches the app. DB_CONNECTION_ERROR requires checking the
+local listener/service/user. NETWORK_ERROR/TIMEOUT requires checking the required
+peer endpoint and agreed server startup, without modifying firewall automatically.
+PROTOCOL_ERROR requires matching commits/contracts and inspecting correlation.
+NOT_IMPLEMENTED means that peer was started without its explicit Oracle handler.
+Do not retry destructive operations or recreate/import tables to fix query errors.
+
+### Evaluation methodology and physical evidence provenance
+
+comparison.compare checks every repeated baseline/optimized pair for ordered
+columns, native row counts and bag equality including duplicates before reporting
+benefits. Reported execution-time reductions use medians; other metrics describe
+the final measured pair and all runs are retained. Reduction is (B-O)/B*100;
+B=0 is N/A and increases remain negative. Speedup, if reported externally, is
+median(B)/median(O), undefined when median(O)=0; no separate speedup field is
+currently emitted by the comparison API. No distributed snapshot is enforced:
+the team must keep data unchanged during both plans and all repeated runs.
+
+Thach's FT08 report (team-reported, not independently reconstructed here):
+
+| Physical category | Team-reported outcome |
+|---|---|
+| Radmin and TCP/PING/PONG | 6/6 PASS each |
+| Remote SQL / distributed execution / coordinator rotation | 3/3 PASS each |
+| Six optimization cases | 6/6 Equivalent=True; network reduction 79.30-100% |
+| Repeated benchmarks | 3/3 PASS; five runs; median time reduction 71.18-91.88%; speedup 3.47-12.32x |
+| Full BOOKING reconstruction / distributed JOIN | 119390 logical bookings / successful |
+
+No raw FT08 per-query JSON/log was found in the project evidence directories.
+The ranges above are not six invented individual measurements. Obtain Thach/
+Quan's actual queries/case IDs, coordinator/site/commit, row counts, sent/received
+bytes, all five timings and equivalence outputs to archive the physical evidence.
+Existing benchmarks/loopback.json is explicitly a small SQLite-fixture TCP
+benchmark, not the physical experiment. Historical local Oracle evidence remains
+in .pytest_cache/site3-final-2026-12-08; snapshots and logs stay excluded from Git.
+This audit's local evidence/provenance index is .pytest_cache/execution-final-audit.
+
+### Limitations and reserved FT09 acceptance
+
+Accepted project limits: in-memory rows/intermediate relations, configured maximum
+message size, no distributed snapshot isolation, limited SELECT/INNER equijoin
+scope, IP-only peer trust with no application TLS or cryptographic authentication.
+A failed required peer fails the query; no silent partial success or automatic
+failover is provided. Per-operation socket/call timeouts are not a query-wide SLA.
+These are not claims of production-grade fault tolerance.
+
+FT09 must be coordinated, not run by this audit: physical required-peer offline,
+mid-frame disconnect and timeout; explicit recovery after restart; oversized
+result/error behavior; invalid correlation/cross-site authorization; no partial
+success; credential/Oracle-unavailable failures; final CLI/error/empty/large-result
+acceptance and multi-query stability. Preserve physical metrics on failures.
+Do not interrupt currently running peers to collect these tests unilaterally.
+
+Final audit verification: baseline 945 passed; two additional deterministic recovery/
+schema tests bring the suite to 947 passed, no failures or skips. pip check and
+Git whitespace checks pass. No Oracle behavior changed, so historical 9/9 live
+acceptance was preserved rather than unnecessarily repeated. No physical tests,
+peer restarts or FT09 actions were performed. Open Execution PR lookup returned
+none; a ready-to-use PR title/body is provided with the local audit evidence.
