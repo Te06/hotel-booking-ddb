@@ -135,3 +135,24 @@ def test_oversized_response_explicit_error(cluster):
   with pytest.raises(ExecutionFailure) as caught:remote.execute(task)
   assert caught.value.code=='SERIALIZATION_ERROR'
   assert caught.value.metrics['network_bytes_received']>0
+
+
+def test_failed_query_does_not_poison_next_query(cluster):
+ cluster['current_site']=3
+ original=cluster['sites']['2']['port']
+ cluster['sites']['2']['port']=1
+ plan=plan_query("SELECT booking_id FROM BOOKING WHERE country='GBR'",3)['optimized_plan']
+ failing=Coordinator(3,Database(3),RemoteExecutor(PeerClient(PeerConfig.from_dict(cluster))))
+ bad=failing.execute(plan)
+ assert bad['status']=='ERROR' and 'rows' not in bad
+ cluster['sites']['2']['port']=original
+ failing.remote.client.config.sites[2]=replace(failing.remote.client.config.sites[2],port=original)
+ recovered=failing.execute(plan)
+ assert recovered['status']=='SUCCESS' and recovered['rows']==[[2]]
+ assert recovered['metrics']['network_bytes_received']>0
+
+
+def test_assembly_schema_failure_does_not_return_partial_rows():
+ from src.execution.distributed import ExecutionFailure
+ node={'type':'UNION_ALL','children':[{'type':'TASK_RESULT','task_id':'a'},{'type':'TASK_RESULT','task_id':'b'}]}
+ with pytest.raises(ExecutionFailure):assemble(node,{'a':{'columns':['a'],'rows':[[1]]},'b':{'columns':['b'],'rows':[[2]]}})
