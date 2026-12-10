@@ -29,13 +29,25 @@
   site-specific. CRUD verification includes DML even when rolled back.
   It was inspected without execution. The global verification script
   compares the same aggregate for each hotel and ends with a rollback.
-- Procedure execution uses fixed named binds, checks catalog signature,
-  source and validity, and consumes the read-only reference cursor inside
-  its owning session. Demo Write Mode checks the reserved ID on each
-  local physical fragment and verifies non-deferrable primary keys and
-  absence of enabled triggers. Mutations use only records created earlier
-  in that transaction. Tests simulate authorization, collisions, source
-  drift, errors and rollback. Autonomous testing did not run write procedures.
+- Procedure calls use fixed named binds and verify catalog signature,
+  source and validity. Read calls consume the reference cursor inside
+  their read-only session. Writes use a Streamlit-session-owned connection,
+  a local site-wide writer lease, disabled autocommit and a 120-second deadline.
+  Commit uses the original connection. The driver exposes the transaction
+  and timeout properties through its connection API. [python-oracledb connection reference](https://python-oracledb.readthedocs.io/en/v26.2.0/api_manual/connection.html)
+- The local SQLite journal stores intent before procedure execution and
+  persists expected row fingerprints before Oracle commit. Row locks,
+  pinned source, a generated booking marker and actual Oracle identity
+  protect targeted records. ID allocations are disjoint and insertion
+  checks all physical booking and stay tables using approved private links.
+  Uncertainty remains blocked unless a read-only observation can safely
+  reconcile the expected state. Cleanup has explicit target confirmation
+  and verifies absence after committing the reviewed deletion procedure.
+- The uniqueness check assumes operators and other UI hosts respect the
+  documented site reservations. The accepted schema has no global uniqueness
+  constraint that can prevent an independent external writer from racing the
+  check. The UI blocks unavailable link checks and assumes no manual edits to
+  its private journal. Automated write tests use mock Oracle sessions.
 - Site 3 key verification and physical execution cannot share an Oracle
   snapshot via the accepted coordinator and peer task contract. The UI
   leaves key-dependent vertical elimination disabled.

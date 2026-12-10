@@ -1,18 +1,23 @@
-"""Allowlisted Oracle procedure calls and session-owned rollback demonstrations."""
+"""Allowlisted Oracle procedure calls and demo record validation."""
 
+import hashlib
+import json
 import re
 from decimal import Decimal, InvalidOperation
 
-from src.db_connector.oracle_connector import OracleError, closing_resource, database_error
-from src.query_engine.fragmentation import get_horizontal_fragments
+from src.db_connector.oracle_connector import closing_resource
+from src.query_engine.fragmentation import get_horizontal_fragments, get_physical_fragments
 from ui import database as db
 from ui.procedure_sources import APPROVED_PROCEDURE_SHA256
 
 DEMO_MIN, DEMO_MAX = 900001000, 900001999
+SITE_RANGES = {
+    1: (DEMO_MIN, 900001332), 2: (900001333, 900001665), 3: (900001666, DEMO_MAX),
+}
 READ_NAMES = ("GetBooking", "GetStayDetails")
 DEFAULT_BOOKING = {
     "p_hotel_id": 1, "p_arrival_year": 2018, "p_customer_type": "Transient",
-    "p_market_segment": "Online TA", "p_lead_time": 10, "p_adr": "100.00", "p_is_canceled": 0,
+    "p_market_segment": "Assigned by demo registry", "p_lead_time": 10, "p_adr": "100.00", "p_is_canceled": 0,
 }
 DEFAULT_STAY = {
     "p_arrival_month": "July", "p_arrival_day": 15, "p_adults": 2, "p_children": 0,
@@ -32,6 +37,11 @@ WHERE c.table_name = :table_name AND c.constraint_type = 'P' AND c.status = 'ENA
 ORDER BY k.position
 """
 TRIGGER_SQL = "SELECT trigger_name FROM user_triggers WHERE table_name = :table_name AND status = 'ENABLED'"
+DEPLOYMENT_SQL = """
+SELECT SYS_CONTEXT('USERENV', 'DB_UNIQUE_NAME'), SYS_CONTEXT('USERENV', 'CON_NAME'),
+       SYS_CONTEXT('USERENV', 'SESSION_USER'), global_name
+FROM sys.global_name
+"""
 
 
 class ProcedureUnavailable(db.DatabaseUnavailable):
@@ -58,7 +68,7 @@ def default_country(site):
 
 def defaults(site, name):
     values = {**DEFAULT_BOOKING, **DEFAULT_STAY, "p_country": default_country(site),
-              "p_booking_id": 1 if name in READ_NAMES else DEMO_MIN}
+              "p_booking_id": 1 if name in READ_NAMES else SITE_RANGES[site][0]}
     return {parameter: values[parameter] for parameter, direction, _ in signature(site, name) if direction == "IN"}
 
 
@@ -133,56 +143,98 @@ def run_read(config, name, values):
     return db.oracle_read(config, read)
 
 
-def verify_demo_id(cursor, site, booking_id):
+def verify_write_tables(cursor, site):
+    issue = db.verify_site_tables(cursor, site, site)
+    if issue:
+        raise ProcedureUnavailable(issue)
     for table in db.physical_tables(site):
         if db.rows(cursor, PK_SQL, table_name=table) != [(table, "BOOKING_ID")]:
             raise ProcedureUnavailable(f"{table} requires an enabled, validated, non-deferrable booking ID key.")
         if db.rows(cursor, TRIGGER_SQL, table_name=table):
             raise ProcedureUnavailable(f"{table} has enabled triggers. Demo Write Mode is unavailable.")
-        if db.rows(cursor, f"SELECT booking_id FROM {table} WHERE booking_id = :id", id=booking_id):
-            raise ProcedureUnavailable("That demonstration ID already exists. Choose another reserved ID.")
 
 
-def seed_steps(site, name, booking_id):
-    booking = (("InsertBooking", {**DEFAULT_BOOKING, "p_country": default_country(site),
-                                 "p_booking_id": booking_id}),)
-    stay = (("InsertStayDetails", {**DEFAULT_STAY, "p_booking_id": booking_id}),)
-    if name == "InsertBooking":
-        return ()
-    if name in ("DeleteBooking", "UpdateStayDetails", "DeleteStayDetails"):
-        return booking + stay
-    return booking
+def digest(values):
+    def normalized(value):
+        return str(value.normalize()) if isinstance(value, Decimal) else value
+
+    text = json.dumps([normalized(value) for value in values], ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def run_write(config, name, values, *, authorized):
-    if authorized is not True or name not in db.PROCEDURES or name in READ_NAMES:
-        raise ProcedureUnavailable("Explicit Demo Write Mode authorization is required.")
-    site = config.current_site
-    clean = validate_parameters(site, name, values)
-    booking_id = clean["p_booking_id"]
-    if not DEMO_MIN <= booking_id <= DEMO_MAX:
-        raise ProcedureUnavailable("Choose a booking ID in the reserved demonstration range.")
-    steps = [(step, validate_parameters(site, step, inputs)) for step, inputs in seed_steps(site, name, booking_id)]
-    steps.append((name, clean))
-    connector = db.oracle_connector(config)
-    try:
-        with connector.connection() as connection:
-            try:
-                with closing_resource(connection.cursor()) as cursor:
-                    verify_schema(cursor)
-                    objects = db.rows(cursor, db.OBJECT_SQL)
-                    for step in dict.fromkeys(step for step, _ in steps):
-                        verify_procedure(cursor, site, step, objects)
-                    issue = db.verify_site_tables(cursor, site, site)
-                    if issue:
-                        raise ProcedureUnavailable(issue)
-                    verify_demo_id(cursor, site, booking_id)
-                    for step, inputs in steps:
-                        cursor.execute(invocation(site, step), inputs)
-            finally:
-                connection.rollback()
-    except (OracleError, ProcedureUnavailable):
-        raise
-    except Exception as exc:
-        raise database_error(exc) from None
-    return tuple(step for step, _ in steps)
+def endpoint(settings):
+    return digest((settings.site_id, settings.host, settings.port, settings.service_name, settings.username))
+
+
+def deployment_identity(cursor, endpoint_hash):
+    verify_schema(cursor)
+    identity = db.rows(cursor, DEPLOYMENT_SQL)
+    if len(identity) != 1 or not all(identity[0]):
+        raise ProcedureUnavailable("Oracle deployment identity could not be verified.")
+    return digest((endpoint_hash, *identity[0]))
+
+
+def validate_demo_id(site, booking_id):
+    minimum, maximum = SITE_RANGES[site]
+    if type(booking_id) is not int or not minimum <= booking_id <= maximum:
+        raise ProcedureUnavailable(f"Site {site} demonstration booking IDs are {minimum}–{maximum}.")
+
+
+def verify_global_id_available(cursor, site, booking_id):
+    issue = db.verify_physical_dependencies(cursor, site)
+    if issue:
+        raise ProcedureUnavailable(f"Global booking ID availability could not be verified. {issue}")
+    for peer in SITE_RANGES:
+        link = "" if peer == site else f"@SITE{peer}_LINK"
+        for table in db.physical_tables(peer):
+            if db.rows(cursor, f"SELECT booking_id FROM {table}{link} WHERE booking_id = :id", id=booking_id):
+                raise ProcedureUnavailable(f"The demonstration booking ID is already present at Site {peer}.")
+
+
+def snapshot(cursor, site, booking_id, *, lock=False):
+    """Hash actual primary-key rows and record the booking's provenance marker."""
+    tables = {}
+    for relation in ("BOOKING", "STAY_DETAILS"):
+        for fragment in get_physical_fragments(relation):
+            if fragment["site_id"] != site:
+                continue
+            name = fragment["name"]
+            columns = fragment["columns"]
+            suffix = " FOR UPDATE NOWAIT" if lock else ""
+            sql = (f"SELECT ROWIDTOCHAR(t.ROWID), {', '.join(columns)} "
+                   f"FROM {name} t WHERE booking_id = :id{suffix}")
+            rows = db.rows(cursor, sql, id=booking_id, fetch_decimals=True)
+            if len(rows) > 1:
+                raise ProcedureUnavailable(f"Multiple matching records exist in {name}.")
+            if rows:
+                row = rows[0]
+                marker = row[1 + columns.index("market_segment")] if "market_segment" in columns else None
+                tables[name] = {"hash": digest(row), "marker": marker if (
+                    isinstance(marker, str) and re.fullmatch(r"DDB-DEMO-[0-9a-f]{20}", marker)) else None}
+    return tables
+
+
+def verify_owned(site, record, actual):
+    booking_tables = set(db.physical_tables(site)) - {f"STAY_DETAILS_{site}"}
+    token = record.get("token") if record else None
+    if (not record or record["state"] not in ("committed", "reconciled")
+            or not isinstance(token, str) or not re.fullmatch(r"DDB-DEMO-[0-9a-f]{20}", token)
+            or not booking_tables <= actual.keys() or record["tables"] != actual
+            or not any(info["marker"] == token for info in actual.values())):
+        raise ProcedureUnavailable("The current booking and stay details do not match a verified demo record.")
+
+
+def verify_after(site, name, before, after, token):
+    stay = f"STAY_DETAILS_{site}"
+    booking_tables = set(db.physical_tables(site)) - {stay}
+    expected = set(before)
+    if name == "DeleteBooking":
+        expected.clear()
+    elif name == "DeleteStayDetails":
+        expected.discard(stay)
+    elif name == "InsertBooking":
+        expected = booking_tables
+    elif name == "InsertStayDetails":
+        expected.add(stay)
+    if expected != set(after) or (after and not any(info["marker"] == token for info in after.values())):
+        raise ProcedureUnavailable("The procedure outcome does not match the expected demo record.")

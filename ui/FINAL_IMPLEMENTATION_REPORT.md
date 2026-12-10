@@ -1,6 +1,57 @@
 # Final implementation report
 
-## UI refinement
+## Persistent CRUD and demo cleanup
+
+This delivery builds on `f0477cf`. The previous executor rolled back each
+write before returning, so a later GET on another Oracle session could
+never find the inserted record.
+
+| Area | Current delivery |
+| --- | --- |
+| Run Procedure | Local reads retain SYS_REFCURSOR handling. Reviewed writes stage a transaction with an explicit pending status. |
+| Commit | Uses the original Oracle connection and active transaction. Confirms the expected Oracle record state after commit. A failed or expired write is rolled back and released. |
+| Registry | `ui/.runtime/demo.sqlite3` stores site and hashed deployment identity, ownership marker, creation and update times, record fingerprints, operation intent, and commit and cleanup state. A site-wide file lock serializes writers and recovery. |
+| Record protection | Site-specific reserved IDs, global collision checks against physical fragments, generated ownership marker, exact Oracle row evidence, row locks, primary-key and trigger checks, and reviewed procedure source and signatures. |
+| Cleanup | Refresh, review exact IDs and stay details, then confirm the selected targets. The reviewed DeleteBooking handles stay details and booking fragments in foreign-key order. Cleanup records advance after a successful commit and absence check. |
+| Access and benchmarks | Source browsing leaves the execution site fixed. Procedures read local tables. Query Engine and Oracle global views provide distributed access. A local registry warning identifies tracked persistent rows and unresolved commits. |
+
+The pending deadline is 120 seconds. On a browser reload, the old application
+session may retain the transaction until expiry. A process exit releases the
+writer lock, and the next refresh reconciles the journal against Oracle.
+An interrupted commit whose after-state is visible can be recorded as
+reconciled. An unresolved result stays blocked for that deployment pending
+operator investigation. Preserve the journal. Retired demo IDs are not reused.
+
+The intended acceptance sequence is Site 1 insert and commit, insert stay
+details and commit, local GET, followed by the distributed SELECT on Sites 2
+and 3. Then commit an update on Site 1 and repeat the remote reads. Finish
+by cleaning up on Site 1 and verifying that the distributed SELECT is empty
+for the chosen ID. The full procedure is in the [demo guide](DEMO_GUIDE.md).
+
+### Verification and remaining limits
+
+- Python 3.11.9 passed 1,023 automated tests in 54.06 seconds, including
+  76 UI tests and 947 non-destructive core regressions. Oracle writes,
+  commit errors, recovery, session isolation, expiry, Site 3 cleanup and
+  post-commit verification were exercised with mocks and isolated journals.
+- Site 1 received PONG from both physical peers. The test shell lacked
+  usable Oracle credentials, so the nine Oracle integration tests were
+  excluded. The persistent CRUD and cross-site workflow requires manual
+  human acceptance against the configured deployment.
+- The accepted distribution has no global uniqueness constraint across
+  independent external writers. Operators must use the disjoint UI site
+  reservations and keep external writes out of them. The app blocks
+  insertion when a required private link or fragment cannot be checked.
+- Non-UI files match `609f16e`. All 9,054 audited protected files,
+  both protected Git refs and the existing evidence were preserved.
+  No persistent Oracle operations or DDL were performed during development.
+
+Use the [Windows startup instructions](README.md#install-and-run-on-windows-powershell)
+with the local site's existing Oracle configuration. Follow
+[interrupted operation and cleanup guidance](README.md#persistent-demo-crud)
+if the journal reports an unresolved commit.
+
+## Previous UI refinement
 
 This delivery builds on `4c447e2` and retains the four primary tabs.
 GitHub confirmed publication of implementation commit

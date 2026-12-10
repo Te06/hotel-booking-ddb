@@ -2,6 +2,7 @@
 .pip-cache/
 .pytest*/
 .artifacts/
+.runtime/
 __pycache__/
 *.py[cod]
 .env*

@@ -30,11 +30,8 @@ global relations and physical fragment allocations.
    details CRUD procedures. Compare UpdateBooking on Sites 2 and 3 to see
    how Site 3 updates both vertical fragments. Request the Oracle catalog
    for the coordinator's deployed procedure signatures and validity.
-5. Run **GetBooking** or **GetStayDetails** for a local booking ID. For a
-   write demonstration, select a mutating procedure, choose a reserved ID,
-   and opt in to the rollback-only transaction. Watch the completed call
-   sequence and rollback status. Use Oracle tools for object deployment
-   and committed cross-site demonstrations.
+5. Run **GetBooking** or **GetStayDetails** for a local booking ID. For
+   persistent writes, use the cross-site workflow below.
 6. Open **Revenue Functions** and switch between the current site's local
    revenue and global revenue. Choose City Hotel (1) or Resort Hotel (2).
    **Run Function** becomes available after catalog verification.
@@ -51,3 +48,34 @@ global relations and physical fragment allocations.
    result equivalence, medians and the timing chart.
 4. Switch to Historical benchmark for FT08 evidence. Explain the distinction
    between historical medians, last-run traffic and the newly measured data.
+
+## Persistent CRUD across sites
+
+1. On Site 1 set **View Source Code by Site** to Site 1 and inspect the
+   Oracle catalog. Choose a free ID in the Site 1 range, such as 900001001.
+   Run **InsertBooking** with country `PRT`. When the UI shows pending
+   changes, select **Commit**.
+2. Run **InsertStayDetails** for that booking ID, then select **Commit**.
+   Use **GetBooking** and **GetStayDetails** on Site 1 to show the rows.
+3. On Site 2 run the local **GetStayDetails** for the same ID. The expected
+   result is zero rows. In Query Engine analyze the following SELECT with
+   the actual ID and select **Run Optimized**. Repeat the distributed
+   query on Site 3. With reachable peers it should find the Site 1 row.
+
+   ```sql
+   SELECT * FROM STAY_DETAILS WHERE booking_id = 900001001;
+   ```
+
+4. On Site 1 update a stay attribute with **UpdateStayDetails** and commit.
+   Sites 2 and 3 repeat the distributed query to see the new value. To
+   demonstrate **UpdateBooking**, change a booking attribute and use an
+   equivalent global SELECT over BOOKING.
+5. On Site 1 open **Demo Data Management**, refresh, select the exact
+   booking, and confirm **Clean Up Demo Data**. Check the removed count and
+   repeat the distributed SELECT on Sites 2 and 3. The demo row should no
+   longer appear. All sites clean their own demo records before benchmarks.
+
+The app also supports **DeleteStayDetails** and **DeleteBooking** with
+separate Commit controls. Cleanup verifies both rows and uses DeleteBooking
+for dependency-ordered removal. Use a different reserved ID when repeating a
+completed demonstration.

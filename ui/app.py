@@ -15,6 +15,7 @@ from src.execution.distributed import ExecutionFailure
 from src.query_engine.fragmentation import FRAGMENTATION
 from src.query_engine.global_schema import GLOBAL_SCHEMA
 from ui import database as db
+from ui import demo_transactions as demo
 from ui import integration as ddb
 from ui import procedures
 from ui.visuals import graph, tree_figure
@@ -408,8 +409,11 @@ def fragmentation_section(config):
 
 def objects_section(config):
     st.subheader("Oracle objects")
-    repository_site = st.selectbox("Repository source site", [1, 2, 3],
+    repository_site = st.selectbox("View Source Code by Site", [1, 2, 3],
                                    index=config.current_site - 1 if config else 0)
+    site = config.current_site if config else None
+    st.write(f"Execution Site: Site {site} — {ddb.SITES[site]}" if site else "Execution Site: Unavailable")
+    st.caption("Source selection shows repository code. Operations always use the configured execution site.")
     with st.expander("Repository global views"):
         st.code(db.deployment_source(repository_site, "07_create_global_views.sql"), language="sql")
     left, right = st.columns(2)
@@ -461,6 +465,7 @@ def objects_section(config):
     else:
         st.caption("Oracle procedure deployment has not been verified.")
     procedure_executor(config, repository_site, name, checked_objects)
+    demo_management(config, repository_site)
     if "object_checks" in st.session_state:
         when, checks = st.session_state.object_checks
         st.caption(f"Read-only object verification · {when}")
@@ -518,16 +523,48 @@ def procedure_executor(config, repository_site, name, checked_objects):
     st.markdown("**Stored Procedure Executor**")
     writing = name not in procedures.READ_NAMES
     site = config.current_site if config else None
+    session = demo_session()
+    pending = session.pending(site)
+    st.caption("Stored procedures access local physical tables. To retrieve records committed at another site, "
+               "use the Query Engine with a global relation or query an Oracle global view.")
     if site != repository_site:
         st.caption("Choose the configured Site's repository source and inspect the live Oracle catalog to run a procedure.")
-        return
+    else:
+        procedure_form(config, name, checked_objects, writing, session, pending)
+    pending = session.pending(site)
+    if pending:
+        st.success("Procedure executed successfully. Changes are pending commit.")
+        st.caption(f"{pending[1]} · Booking {pending[2][0]} · Site {site}. "
+                   f"The transaction expires after {demo.PENDING_SECONDS} seconds.")
+    if st.button("Commit", disabled=not pending or site != repository_site):
+        st.session_state.pop("demo_review", None)
+        try:
+            ids = session.commit(config)
+            st.session_state.demo_message = (
+                f"Booking {ids[0]} committed. The changes are persistent and visible to other database sessions.")
+            st.rerun()
+        except (OracleConfigError, OracleError, ValueError) as exc:
+            show_runtime_error(exc)
+    if session.notice:
+        st.warning(session.notice)
+    if st.session_state.get("demo_message"):
+        st.success(st.session_state.demo_message)
+
+
+def demo_session():
+    if "demo_session" not in st.session_state:
+        st.session_state.demo_session = demo.DemoSession()
+    return st.session_state.demo_session
+
+
+def procedure_form(config, name, checked_objects, writing, session, pending):
+    site = config.current_site
     valid = checked_objects.get((name.upper(), "PROCEDURE")) == "VALID"
     st.caption(f"Site {site} · {name} · {'VALID' if valid else 'Deployment pending verification'}")
     st.code(procedures.invocation(site, name), language="sql")
     if writing:
-        st.markdown("**Demo Write Mode**")
-        st.caption(f"Reserved IDs {procedures.DEMO_MIN}–{procedures.DEMO_MAX}. This transaction creates any required "
-                   "demonstration records and rolls back before returning.")
+        minimum, maximum = procedures.SITE_RANGES[site]
+        st.caption(f"Site {site} reserved IDs: {minimum}–{maximum}. Use Commit to persist a successful write.")
     with st.form(f"procedure_{site}_{name}"):
         values = {}
         for field, default in procedures.defaults(site, name).items():
@@ -537,31 +574,108 @@ def procedure_executor(config, repository_site, name, checked_objects):
             elif field in procedures.NUMBER_LIMITS:
                 minimum, maximum = procedures.NUMBER_LIMITS[field]
                 if writing and field == "p_booking_id":
-                    minimum, maximum = procedures.DEMO_MIN, procedures.DEMO_MAX
+                    minimum, maximum = procedures.SITE_RANGES[site]
                 values[field] = st.number_input(label, min_value=minimum, max_value=maximum, value=default, step=1)
                 if field == "p_children" and st.checkbox("Use NULL for children"):
                     values[field] = None
+            elif field == "p_market_segment":
+                values[field] = st.text_input("Market segment (demo ownership marker)", value=default, disabled=True)
             else:
                 values[field] = st.text_input(label, value=default)
-        authorized = st.checkbox("I authorize this local rollback-only write demonstration") if writing else False
-        submitted = st.form_submit_button("Run Procedure", disabled=not valid)
+        submitted = st.form_submit_button("Run Procedure", disabled=not valid or pending is not None)
     if submitted:
         st.session_state.pop("procedure_result", None)
+        st.session_state.pop("demo_message", None)
         try:
             with st.spinner(f"Running {name}"):
-                result = (procedures.run_write(config, name, values, authorized=authorized) if writing
-                          else procedures.run_read(config, name, values))
-            st.session_state.procedure_result = (site, name, values, result)
+                if writing:
+                    st.session_state.pop("demo_review", None)
+                    session.start(config, name, values)
+                else:
+                    result = procedures.run_read(config, name, values)
+                    st.session_state.procedure_result = (site, name, values, result)
         except (OracleConfigError, OracleError, ValueError) as exc:
             show_runtime_error(exc)
+        else:
+            if writing:
+                st.rerun()
     saved = st.session_state.get("procedure_result")
     if saved and saved[:3] == (site, name, values):
         result = saved[3]
-        if writing:
-            st.success(f"Rolled back {len(result)} procedure call(s) · {' → '.join(result)}")
+        st.success(f"{name} returned {len(result['rows'])} row(s).")
+        st.dataframe(pd.DataFrame(result["rows"], columns=result["columns"]), hide_index=True)
+
+
+def demo_management(config, repository_site):
+    st.subheader("Demo Data Management")
+    session = demo_session()
+    site = config.current_site if config else None
+    pending = session.pending(site)
+    st.caption(f"Current execution site: Site {site}" if site else "Current execution site unavailable.")
+    if st.button("Refresh demo data", disabled=site is None or pending is not None):
+        st.session_state.pop("demo_review", None)
+        try:
+            st.session_state.demo_review = session.refresh(config)
+        except (OracleConfigError, OracleError, ValueError) as exc:
+            show_runtime_error(exc)
+    review = st.session_state.get("demo_review")
+    deployment, records, recovery, unresolved = review if review else (None, [], None, False)
+    if recovery:
+        st.info(recovery)
+    if records:
+        st.dataframe(records, hide_index=True)
+    elif review:
+        st.caption("The current deployment has no tracked demo records.")
+    else:
+        st.caption("Refresh to verify booking and stay details against Oracle before cleanup.")
+        try:
+            tracked = journal_rows(session.registry, site)
+            if tracked:
+                st.dataframe(tracked, hide_index=True)
+        except ValueError as exc:
+            show_runtime_error(exc)
+    ids = [row["Booking ID"] for row in records if row["Cleanup status"] == "Verified target"]
+    selected = st.multiselect("Verified demo bookings to remove", ids, max_selections=demo.MAX_CLEANUP,
+                              disabled=bool(pending) or unresolved or site != repository_site)
+    if selected:
+        st.dataframe([row for row in records if row["Booking ID"] in selected], hide_index=True)
+    with st.form("demo_cleanup", clear_on_submit=True):
+        confirm = st.checkbox("I authorize deletion and commit for the exact bookings listed above.")
+        submit = st.form_submit_button("Clean Up Demo Data", disabled=(
+            not selected or pending is not None or unresolved or site != repository_site))
+    if submit:
+        st.session_state.pop("demo_message", None)
+        versions = {row["Booking ID"]: row["Last recorded change (UTC)"] for row in records
+                    if row["Booking ID"] in selected}
+        try:
+            removed = session.cleanup(config, versions, deployment, confirmed=confirm)
+        except (OracleConfigError, OracleError, ValueError) as exc:
+            st.session_state.pop("demo_review", None)
+            st.error(f"Cleanup could not be confirmed for booking IDs {', '.join(map(str, selected))}.")
+            show_runtime_error(exc)
         else:
-            st.success(f"{name} returned {len(result['rows'])} row(s).")
-            st.dataframe(pd.DataFrame(result["rows"], columns=result["columns"]), hide_index=True)
+            st.session_state.demo_review = (deployment, [
+                {**row, "Booking exists": False, "Stay details exist": False,
+                 "Commit status": "removed", "Cleanup status": "Absent"}
+                if row["Booking ID"] in removed else row for row in records
+            ], None, False)
+            st.session_state.demo_message = (
+                f"Cleanup verified: {len(removed)} committed demo booking(s) removed, with associated stay details.")
+            st.rerun()
+
+
+def journal_rows(registry, site):
+    rows = []
+    for owned_site, _, state in registry.summaries():
+        if owned_site != site:
+            continue
+        statuses = {key: record["state"] for key, record in state["records"].items()}
+        if state["intent"]:
+            statuses.update(dict.fromkeys(state["intent"]["changes"], state["intent"]["phase"]))
+        rows.extend({"Booking ID": int(key), "Site": owned_site, "Commit status": status,
+                     "Booking exists": "Unverified", "Stay details exist": "Unverified",
+                     "Cleanup status": "Refresh required"} for key, status in statuses.items())
+    return rows
 
 
 def live_comparison(report, prefix="live", site=None):
@@ -631,6 +745,18 @@ def history_section():
 
 
 def network(config):
+    st.caption("For accepted benchmark reproduction, each site must clean up its own demonstration records. "
+               "The local registry does not verify other sites.")
+    try:
+        states = [state for _, _, state in demo_session().registry.summaries()]
+        if any(record["state"] in ("committed", "reconciled") for state in states
+               for record in state["records"].values()):
+            st.warning("Committed demonstration records are present. Clean up demonstration data before "
+                       "reproducing the accepted benchmark results.")
+        if any(state["intent"] and state["intent"]["phase"] == "committing" for state in states):
+            st.warning("A demo commit needs reconciliation. Refresh demo data before reproducing accepted benchmarks.")
+    except ValueError as exc:
+        show_runtime_error(exc)
     st.subheader("Peer monitoring")
     topology(config, "network-topology")
     if st.button("Check peers and local Oracle", disabled=config is None):
@@ -697,8 +823,9 @@ def main():
         config = None
     # Keep results tied to the configuration that produced them.
     if st.session_state.get("config_snapshot") != config:
+        demo_session().pending(None)
         for key in ("analysis", "query_execution", "catalog", "catalog_error", "procedure_result", "checks", "local_counts",
-                    "object_checks", "revenue", "dist_run", "live_run"):
+                    "object_checks", "revenue", "dist_run", "live_run", "demo_review", "demo_message"):
             st.session_state.pop(key, None)
         st.session_state.config_snapshot = config
     if config:

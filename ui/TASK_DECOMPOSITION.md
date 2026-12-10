@@ -26,3 +26,12 @@ The final report records actual verification and delivery status.
 
 Vertical reconstruction remains active. The accepted execution interfaces
 have no way to pass an authoritative Site 3 key-verification snapshot.
+
+| Persistent CRUD refinement | Implementation |
+| --- | --- |
+| Procedure lifecycle | Keep Run Procedure and Commit on one session-owned Oracle connection with expiry and rollback |
+| Demo ownership | Partition the reserved range by site, check all fragments for collisions and verify a record's provenance |
+| Durable tracking | Journal pending and committing states in ignored local SQLite with a site writer lock |
+| Recovery and cleanup | Reconcile interrupted commits by observation and remove only exact verified targets |
+| Cross-site reads | Distinguish source browsing, local procedure scope, global relations and Oracle global views |
+| Acceptance | Exercise writes with mocks, run core regressions and audit the protected baseline |

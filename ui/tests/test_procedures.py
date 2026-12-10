@@ -92,37 +92,9 @@ def test_read_refcursor_binding_and_resource_cleanup(monkeypatch, name):
     assert calls[-3:] == ["refcursor closed", "cursor closed", "session closed"]
 
 
-@pytest.mark.parametrize("name", tuple(name for name in db.PROCEDURES if name not in proc.READ_NAMES))
-def test_writes_only_use_fresh_transaction_owned_records(monkeypatch, name):
-    config, calls = setup(monkeypatch)
-    default = proc.defaults(3, name)
-    assert proc.run_write(config, name, default, authorized=True)[-1] == name
-    blocks = [(sql, binds) for sql, binds in (call for call in calls if isinstance(call, tuple)) if sql.startswith("BEGIN")]
-    assert all(binds["p_booking_id"] == proc.DEMO_MIN for _, binds in blocks)
-    assert blocks[0][0] == proc.invocation(3, "InsertBooking")
-    assert calls[-3:] == ["cursor closed", "rollback", "session closed"]
-
-
-@pytest.mark.parametrize(("options", "message"), [
-    ({"collision": True}, "already exists"), ({"drift": True}, "reviewed source"),
-    ({"failing": "UpdateBooking"}, None),
+@pytest.mark.parametrize(("override", "message"), [
+    ({"p_country": "PRT"}, "current site"), ({"p_adr": "1.999"}, "NUMBER"),
 ])
-def test_failed_writes_rollback(monkeypatch, options, message):
-    config, calls = setup(monkeypatch, **options)
-    with pytest.raises((proc.ProcedureUnavailable, db.OracleError), match=message):
-        proc.run_write(config, "UpdateBooking", proc.defaults(3, "UpdateBooking"), authorized=True)
-    if not options.get("failing"):
-        assert not any(call[0].startswith("BEGIN") for call in calls if isinstance(call, tuple))
-    assert calls[-2:] == ["rollback", "session closed"]
-
-
-@pytest.mark.parametrize(("authorized", "override", "message"), [
-    (False, {}, "authorization"), (True, {"p_booking_id": 1}, "reserved"),
-    (True, {"p_country": "PRT"}, "current site"), (True, {"p_adr": "1.999"}, "NUMBER"),
-])
-def test_write_validation_runs_before_connecting(monkeypatch, authorized, override, message):
-    config, calls = setup(monkeypatch)
+def test_write_argument_validation(override, message):
     with pytest.raises(proc.ProcedureUnavailable, match=message):
-        proc.run_write(config, "InsertBooking", {**proc.defaults(3, "InsertBooking"), **override},
-                       authorized=authorized)
-    assert not calls
+        proc.validate_parameters(3, "InsertBooking", {**proc.defaults(3, "InsertBooking"), **override})

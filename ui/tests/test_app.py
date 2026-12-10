@@ -2,6 +2,7 @@ from streamlit.testing.v1 import AppTest
 
 from src.db_connector.oracle_config import OracleConfigError
 from ui import database, integration, procedures
+from ui.demo_transactions import DemoSession
 
 
 def get(elements, label):
@@ -118,7 +119,7 @@ def test_sample_selection_and_fragmentation_navigation(monkeypatch):
         assert any(title.value == section for title in view.subheader)
 
 
-def test_procedure_form_defaults_to_read_and_requires_write_opt_in(monkeypatch):
+def test_procedure_form_defaults_to_read_and_preserves_run_commit_workflow(monkeypatch):
     monkeypatch.setenv("DDB_UI_SITE_CONFIG", "config/sites.example.json")
     monkeypatch.setattr(database, "inspect", lambda config: {
         "objects": [("GETBOOKING", "PROCEDURE", "VALID"), ("INSERTBOOKING", "PROCEDURE", "VALID")],
@@ -127,14 +128,74 @@ def test_procedure_form_defaults_to_read_and_requires_write_opt_in(monkeypatch):
     monkeypatch.setattr(procedures, "run_read", lambda config, name, values: {
         "columns": ["BOOKING_ID"], "rows": [(values["p_booking_id"],)]
     })
+    calls = []
+
+    def start(session, config, name, values):
+        calls.append((name, values["p_booking_id"]))
+        session.current = (config.current_site, name, (values["p_booking_id"],))
+
+    def commit(session, config):
+        calls.append(("commit", session.current[2][0]))
+        result = session.current[2]
+        session.current = None
+        return result
+
+    monkeypatch.setattr(DemoSession, "start", start)
+    monkeypatch.setattr(DemoSession, "commit", commit)
+    monkeypatch.setattr(DemoSession, "pending", lambda session, site: getattr(session, "current", None))
     view = app()
     assert get(view.selectbox, "Procedure").value == "GetBooking"
     assert get(view.button, "Run Procedure").disabled
+    assert get(view.button, "Commit").disabled
     get(view.button, "Inspect live Oracle catalog").click().run()
     get(view.button, "Run Procedure").click().run()
     assert any("GetBooking returned 1" in item.value for item in view.success)
     get(view.selectbox, "Procedure").set_value("InsertBooking").run()
     assert get(view.number_input, "Booking id").value == procedures.DEMO_MIN
+    assert not any("rollback" in item.label.lower() for item in view.checkbox)
     get(view.button, "Run Procedure").click().run()
     assert not view.exception
-    assert any("authorization is required" in item.value for item in view.error)
+    assert calls == [("InsertBooking", procedures.DEMO_MIN)]
+    assert any("Changes are pending commit" in item.value for item in view.success)
+    assert not get(view.button, "Commit").disabled
+    assert get(view.button, "Run Procedure").disabled
+    view.run()
+    assert calls == [("InsertBooking", procedures.DEMO_MIN)]
+    get(view.selectbox, "View Source Code by Site").set_value(2).run()
+    assert get(view.button, "Commit").disabled
+    assert any("Stored procedures access local physical tables" in item.value for item in view.caption)
+    get(view.selectbox, "View Source Code by Site").set_value(1).run()
+    get(view.button, "Commit").click().run()
+    assert calls[-1] == ("commit", procedures.DEMO_MIN)
+    assert any("persistent and visible" in item.value for item in view.success)
+    assert get(view.button, "Commit").disabled
+
+
+def test_cleanup_displays_confirmed_targets_and_benchmark_warning(monkeypatch):
+    monkeypatch.setenv("DDB_UI_SITE_CONFIG", "config/sites.example.json")
+    target = procedures.SITE_RANGES[1][0]
+    records = [{"Booking ID": target, "Booking exists": True, "Stay details exist": True,
+                "Commit status": "committed", "Cleanup status": "Verified target",
+                "Last recorded change (UTC)": "revision"}]
+    monkeypatch.setattr(DemoSession, "refresh", lambda *_: ("deployment", records, None, False))
+    calls = []
+
+    def cleanup(session, config, versions, deployment, *, confirmed):
+        assert confirmed and deployment == "deployment"
+        calls.append(versions)
+        return tuple(versions)
+
+    monkeypatch.setattr(DemoSession, "cleanup", cleanup)
+    view = app()
+    view.session_state["demo_session"].registry.summaries = lambda: [
+        (1, "deployment", {"records": {str(target): {"state": "committed"}}, "intent": None})
+    ]
+    get(view.button, "Refresh demo data").click().run()
+    assert any("Committed demonstration records are present" in item.value for item in view.warning)
+    assert get(view.button, "Clean Up Demo Data").disabled
+    get(view.multiselect, "Verified demo bookings to remove").set_value([target]).run()
+    get(view.checkbox, "I authorize deletion and commit for the exact bookings listed above.").check()
+    get(view.button, "Clean Up Demo Data").click().run()
+    assert not view.exception
+    assert calls == [{target: "revision"}]
+    assert any("Cleanup verified" in item.value for item in view.success)

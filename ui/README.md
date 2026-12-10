@@ -100,16 +100,57 @@ checks the deployed source, signature, schema and dependencies and repeats
 verification inside the read-only call. The repository source and failure
 reason remain visible when checks fail.
 
-### Demo Write Mode
+### Persistent demo CRUD
 
-Select a mutating procedure and explicitly authorize the local rollback-only
-demonstration. Choose a booking ID from 900001000 through 900001999.
-The app checks every affected local fragment for collisions and requires
-enabled, validated, non-deferrable booking keys and no enabled table triggers.
-It verifies the fixed procedure signatures and source, validates inputs, and
-creates any required fixture records in the same fresh session. The app rolls
-back on success and on failure. Use Oracle tools for separately authorized
-committed cross-site demonstrations.
+Use **View Source Code by Site** to browse repository definitions. The
+execution site always comes from the configured local connection. Match the
+source site to the execution site and inspect the Oracle catalog before
+running a procedure. Local GETs read the site's physical records. Query
+Engine global relations and the Oracle global views provide distributed reads.
+
+| Site | Reserved UI booking IDs |
+| --- | --- |
+| 1 | 900001000–900001332 |
+| 2 | 900001333–900001665 |
+| 3 | 900001666–900001999 |
+
+1. Run **InsertBooking** with an unused ID in the site's range and a valid
+   country for that site. The app checks all booking and stay fragments
+   through the private Oracle links before it stages the insert.
+2. Select **Commit** within 120 seconds. Run **InsertStayDetails** against
+   the committed parent and commit again. Updates and deletes follow the
+   same Run Procedure and Commit sequence.
+3. Local GETs can now retrieve their committed records. To retrieve them at
+   another site, analyze and execute a distributed SELECT in Query Engine.
+
+The app generates a provenance marker in the demo booking's market segment.
+It preserves that value when calling UpdateBooking. The other inputs remain
+editable within the procedure, schema and site constraints. Before a mutation
+the app locks and verifies the target rows against their recorded Oracle
+deployment, marker and fingerprints. Run Procedure with a write leaves the
+same Oracle session pending. Failure or expiry rolls it back. Browser
+refresh never commits and can detach the pending session until its timer
+closes it.
+
+The journal lives in `ui/.runtime/demo.sqlite3`. Keep it with the original
+configured deployment and restrict access to the local operator. It stores
+hashed deployment identity, record evidence and operation state. It contains
+no Oracle credentials. A pending intent is saved before the procedure runs,
+and the expected outcome is saved before Oracle commits.
+
+Use **Refresh demo data** to verify actual existence and reconcile an
+interrupted operation. Recovery can confirm observed records or absence
+after a lost acknowledgement without claiming the original commit was
+acknowledged. If Oracle cannot establish the outcome, the journal entry stays
+blocked for this deployment. Preserve the registry and have the site operator
+investigate the Oracle transaction. Repeated refreshes perform read-only checks.
+
+For cleanup, refresh, select the exact verified bookings, review their booking
+and stay status, and confirm **Clean Up Demo Data**. Cleanup rechecks ownership
+and calls the official DeleteBooking procedure, which deletes stay details
+before the booking fragments. The UI commits the cleanup transaction and
+checks absence before marking records removed. Each of the three sites
+must clean up its own demo records before reproducing accepted benchmarks.
 
 See [DEMO_GUIDE.md](DEMO_GUIDE.md) and
 [FINAL_IMPLEMENTATION_REPORT.md](FINAL_IMPLEMENTATION_REPORT.md).
