@@ -1,7 +1,7 @@
 from streamlit.testing.v1 import AppTest
 
 from src.db_connector.oracle_config import OracleConfigError
-from ui import database, integration
+from ui import database, integration, procedures
 
 
 def get(elements, label):
@@ -27,21 +27,34 @@ def test_startup_without_config_and_history(monkeypatch):
 def test_analyze_execute_and_render(monkeypatch):
     monkeypatch.setenv("DDB_UI_SITE_CONFIG", "config/sites.example.json")
 
+    calls = []
+
     class Executor:
         def execute(self, plan):
+            calls.append(plan["plan_type"])
             return {"status": "SUCCESS", "row_count": 1, "columns": ["HOTEL_ID"],
-                    "rows": [[42]], "metrics": {"total_tasks": len(plan["tasks"])}}
+                    "rows": [[42]], "metrics": {"total_tasks": len(plan["tasks"]), "execution_time_ms": 3.25}}
 
     monkeypatch.setattr(integration, "coordinator", lambda config: Executor())
     view = app()
+    assert get(view.button, "Run Baseline").disabled
     get(view.button, "Analyze Query").click().run()
     assert not view.exception
-    assert any("planned" in item.value for item in view.success)
-    get(view.radio, "Query tree stage").set_value("Reduced").run()
-    get(view.button, "Execute Query").click().run()
+    assert calls == []
+    assert any("Analysis completed" in item.value for item in view.success)
+    assert {"Baseline physical plan", "Optimized physical plan"} <= {item.label for item in view.expander}
+    get(view.selectbox, "Query tree stage").set_value("Reduced Query Tree").run()
+    get(view.button, "Run Baseline").click().run()
+    get(view.button, "Run Optimized").click().run()
+    get(view.button, "Compare Both").click().run()
     assert not view.exception
+    assert calls == ["BASELINE", "OPTIMIZED", "BASELINE", "OPTIMIZED"]
     assert any("1 row" in item.value for item in view.success)
-    get(view.text_area, "SQL editor").set_value("DELETE FROM HOTEL")
+    assert any("full bag semantics" in item.value for item in view.success)
+    assert any({"Baseline (ms)", "Optimized (ms)"} <= set(item.value.columns) for item in view.dataframe)
+    get(view.text_area, "SQL editor").set_value("DELETE FROM HOTEL").run()
+    assert get(view.button, "Run Baseline").disabled
+    assert not any("1 row" in item.value for item in view.success)
     get(view.button, "Analyze Query").click().run()
     assert not view.exception
     assert any("Query rejected" in item.value for item in view.error)
@@ -66,12 +79,12 @@ def test_database_revenue_stays_disabled_when_oracle_is_unavailable(monkeypatch)
 def test_verified_revenue_shows_selected_hotel_result(monkeypatch):
     monkeypatch.setenv("DDB_UI_SITE_CONFIG", "config/sites.example.json")
     monkeypatch.setattr(database, "inspect", lambda config: {
-        "objects": [], "links": [], "procedures": {}, "function_issue": None
+        "objects": [], "links": [], "procedures": {}, "revenue": {"local": None, "global": None}
     })
     hotels = []
 
-    def invoke(config, hotel_id):
-        hotels.append(hotel_id)
+    def invoke(config, hotel_id, scope):
+        hotels.append((hotel_id, scope))
         return 35
 
     monkeypatch.setattr(database, "run_revenue", invoke)
@@ -80,7 +93,48 @@ def test_verified_revenue_shows_selected_hotel_result(monkeypatch):
     get(view.selectbox, "Hotel").set_value(2).run()
     get(view.button, "Run Function").click().run()
     assert not view.exception
-    assert hotels == [2]
+    assert hotels == [(2, "local")]
     assert any("Estimated room revenue" in item.value for item in view.text)
     get(view.selectbox, "Hotel").set_value(1).run()
     assert not any("Estimated room revenue" in item.value for item in view.text)
+
+
+def test_sample_selection_and_fragmentation_navigation(monkeypatch):
+    monkeypatch.setenv("DDB_UI_SITE_CONFIG", "config/sites.example.json")
+    view = app()
+    samples = integration.samples()
+    choice = list(samples)[3]
+    get(view.button, "Analyze Query").click().run()
+    get(view.selectbox, "Sample query").set_value(choice).run()
+    assert get(view.text_area, "SQL editor").value == samples[choice]
+    assert get(view.button, "Run Optimized").disabled
+    get(view.text_area, "SQL editor").set_value("SELECT hotel_id FROM HOTEL").run()
+    assert get(view.selectbox, "Sample query").value == "Custom SQL"
+    for section in ("Vertical Fragmentation", "Derived Horizontal Fragmentation",
+                    "Data Replication", "Data Allocation"):
+        get(view.radio, "Data distribution").set_value(section).run()
+        assert not view.exception
+        assert get(view.text_area, "SQL editor").value == "SELECT hotel_id FROM HOTEL"
+        assert any(title.value == section for title in view.subheader)
+
+
+def test_procedure_form_defaults_to_read_and_requires_write_opt_in(monkeypatch):
+    monkeypatch.setenv("DDB_UI_SITE_CONFIG", "config/sites.example.json")
+    monkeypatch.setattr(database, "inspect", lambda config: {
+        "objects": [("GETBOOKING", "PROCEDURE", "VALID"), ("INSERTBOOKING", "PROCEDURE", "VALID")],
+        "links": [], "procedures": {}, "revenue": {"local": "Missing", "global": "Missing"},
+    })
+    monkeypatch.setattr(procedures, "run_read", lambda config, name, values: {
+        "columns": ["BOOKING_ID"], "rows": [(values["p_booking_id"],)]
+    })
+    view = app()
+    assert get(view.selectbox, "Procedure").value == "GetBooking"
+    assert get(view.button, "Run Procedure").disabled
+    get(view.button, "Inspect live Oracle catalog").click().run()
+    get(view.button, "Run Procedure").click().run()
+    assert any("GetBooking returned 1" in item.value for item in view.success)
+    get(view.selectbox, "Procedure").set_value("InsertBooking").run()
+    assert get(view.number_input, "Booking id").value == procedures.DEMO_MIN
+    get(view.button, "Run Procedure").click().run()
+    assert not view.exception
+    assert any("authorization is required" in item.value for item in view.error)

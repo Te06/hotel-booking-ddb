@@ -14,3 +14,15 @@
 | UI.10 | Demo instructions and Git handover |
 
 The final report records actual verification and delivery status.
+
+| Refinement | Implementation |
+| --- | --- |
+| FIX.01 and FIX.10 | Separate analysis and execution, synchronize SQL samples and clear stale state |
+| FIX.02 and FIX.03 | Compare planner structures and runtime metrics, with complete result-bag checks |
+| FIX.04 | Show each fragmentation strategy, ERD, allocation and count provenance |
+| FIX.05 and FIX.06 | Diagnose Oracle availability and gate both reviewed functions |
+| FIX.07 | Bind reviewed read procedures and isolate rollback-only CRUD demonstrations |
+| FIX.08 and FIX.09 | Format timing units and report progress per execution step |
+
+Vertical reconstruction remains active. The accepted execution interfaces
+have no way to pass an authoritative Site 3 key-verification snapshot.

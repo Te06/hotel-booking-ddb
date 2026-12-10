@@ -24,25 +24,30 @@ class CatalogCursor:
     def execute(self, sql, binds=None, **kwargs):
         self.calls.append((sql, binds, kwargs))
         if sql == db.OBJECT_SQL:
-            assert binds == {"function_name": "CALCULATEGLOBALREVENUE"}
+            assert binds == {}
             self.result = ([("CALCULATEGLOBALREVENUE", "FUNCTION", self.status)] if self.status else [])
+            self.result += [(db.LOCAL_FUNCTION, "FUNCTION", "VALID")]
             self.result += [(name, "VIEW", "VALID") for name in db.REVENUE_VIEWS]
             self.result += [("UPDATEBOOKING", "PROCEDURE", "VALID")]
         elif sql == db.SOURCE_SQL:
-            self.result = [(line,) for line in self.source.splitlines(keepends=True)]
+            source = db.repository_function(self.site, "local") if binds["name"] == db.LOCAL_FUNCTION else self.source
+            self.result = [(line,) for line in source.splitlines(keepends=True)]
         elif sql == db.ARGUMENT_SQL:
-            self.result = (self.arguments if binds["name"] == db.FUNCTION
+            self.result = (self.arguments if binds["name"] in (db.FUNCTION, db.LOCAL_FUNCTION)
                            else [(1, "P_BOOKING_ID", "IN", "NUMBER")])
         elif sql == db.LINK_SQL:
             self.result = self.links
         elif sql == db.FUNCTION_DEPENDENCIES_SQL:
-            self.result = [(name,) for name in self.dependencies]
+            self.result = [(name,) for name in (
+                db.physical_tables(self.site) if binds["dependency_type"] == "TABLE" else self.dependencies)]
         elif sql == db.VIEW_SQL:
             self.result = [(self.views[binds["name"]], *self.view_flags)]
         elif sql.startswith("SELECT table_name FROM user_tables"):
             self.result = [(name,) for name in binds.values()] if self.tables_available else []
-        elif sql == db.INVOCATION:
+        elif sql in (db.INVOCATION, db.LOCAL_INVOCATION):
             self.result = [(Decimal("17.25"),)]
+        elif sql == db.SCHEMA_SQL:
+            self.result = [("DEMO", "DEMO")]
         else:
             assert sql == "SET TRANSACTION READ ONLY"
 
@@ -68,6 +73,7 @@ def test_reviewed_sources_and_crud_inventory(site):
     assert "p_hotel_id IN NUMBER" in source
     assert db.source_hash(source) == db.source_hash(source.lower().replace("\n", "\r\n"))
     assert db.source_hash(source) == db.APPROVED_SOURCE_SHA256
+    assert db.source_hash(db.repository_function(site, "local")) == db.APPROVED_LOCAL_SHA256[site]
     assert db.source_hash(source.replace("= 0", "= 1")) != db.APPROVED_SOURCE_SHA256
     views = db.repository_views(site)
     for name in db.REVENUE_VIEWS:
@@ -84,16 +90,19 @@ def test_approved_hotels_match_seed_data():
 
 
 @pytest.mark.parametrize("hotel_id", (1, 2))
-def test_verified_revenue_uses_parameterized_oracle_read(monkeypatch, hotel_id):
+@pytest.mark.parametrize("scope", ("local", "global"))
+def test_verified_revenue_uses_parameterized_oracle_read(monkeypatch, hotel_id, scope):
     cursor = CatalogCursor()
     config = use_catalog(monkeypatch, cursor)
     catalog = db.inspect(config)
-    assert catalog["function_issue"] is None
+    assert catalog["revenue"][scope] is None
     assert catalog["procedures"]["UPDATEBOOKING"][0][1] == "P_BOOKING_ID"
     cursor.calls.clear()
-    assert db.run_revenue(config, hotel_id) == Decimal("17.25")
+    assert db.run_revenue(config, hotel_id, scope) == Decimal("17.25")
     assert cursor.calls[0] == ("SET TRANSACTION READ ONLY", None, {})
-    assert cursor.calls[-1] == (db.INVOCATION, {"hotel_id": hotel_id}, {"fetch_decimals": True})
+    assert cursor.calls[-1] == (db.FUNCTIONS[scope][1], {"hotel_id": hotel_id}, {"fetch_decimals": True})
+    if scope == "local":
+        assert not any("@SITE" in sql for sql, _, _ in cursor.calls)
     assert all(sql.lstrip().startswith("SELECT") for sql, _, _ in cursor.calls[1:])
 
 

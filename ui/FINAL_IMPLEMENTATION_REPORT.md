@@ -1,5 +1,67 @@
 # Final implementation report
 
+## UI refinement
+
+This delivery builds on `4c447e2` and retains the four primary tabs.
+
+| Fix | Delivered behavior |
+| --- | --- |
+| FIX.01 | Query input, offline analysis and execution have separate sections. Actual tree stages show retained and eliminated fragments and explain unchanged stages. |
+| FIX.02 | Baseline and Optimized plans appear side by side, with task counts, diagrams, reviewed sample binds and actual assembly trees. |
+| FIX.03 | Run Baseline, Run Optimized and Compare Both use the current analyzed plans. Results show the coordinator, measured runtime and traffic. Comparisons use complete result bags. |
+| FIX.04 | Global ERD, horizontal and vertical fragmentation, derived fragmentation, replication and allocation have named sections. Recorded import counts and Oracle counts have distinct labels. |
+| FIX.05 | Global revenue reports the Oracle configuration, schema, source, signature, dependency or link issue that blocked verification. |
+| FIX.06 | Local and global revenue use their respective reviewed source hashes, fixed bound invocation and read-only Oracle transactions. |
+| FIX.07 | Eight reviewed procedures are selectable. Reads consume SYS_REFCURSOR. Writes require opt-in and are restricted to transaction-owned records in 900001000–900001999. |
+| FIX.08 | Timing tables state milliseconds or seconds and use two decimal places. FT08 retains historical median time and last-run traffic. |
+| FIX.09 | Benchmarks show current plan and repetition, completed executions, elapsed time and comparison progress. Partial failures stop the run and preserve reported timings. |
+| FIX.10 | Sample selection loads SQL immediately. Edits and sample changes clear old plans and results. |
+
+### Vertical reduction and Oracle status
+
+Key-dependent vertical elimination remains disabled. An authoritative Site 3
+query could verify uniqueness, non-null keys and matching key sets in one
+Oracle snapshot. The accepted Coordinator, local executor and peer protocol
+do not carry that snapshot to separately opened task sessions. The UI
+continues to show actual Site 3 mixed reconstruction.
+
+Site 1 received PONG from both physical peers. Its configured Oracle
+username and password were unset in the launch environment. The core
+configuration loader rejected the missing project username before
+connecting. Local and global function deployment, live revenue results,
+live procedure calls and physical runtime benchmarks remain unverified.
+Load the site's credential variables and inspect the catalog. If needed,
+the site operator deploys `04_create_procedures.sql` for CRUD and local
+revenue, then verifies the private links and deploys
+`07_create_global_views.sql` and `09_create_global_function.sql` for
+global revenue using Oracle tools.
+
+Demo Write Mode checks booking ID collisions, key constraints, enabled
+triggers and reviewed source before issuing any procedure call. It seeds
+required rows in the same connection as the selected operation and rolls
+back before returning, including on failures. There is no commit control.
+Oracle DDL and database writes were not performed during development.
+
+### Browser and integrity
+
+Python 3.11.9 passed 1,013 automated tests in 38.55 seconds. That includes
+66 UI tests and 947 non-destructive core tests, with zero failures or skips
+in the selected suites. The nine Oracle integration tests were excluded
+because the launch environment lacked credentials.
+
+The actual Streamlit dashboard was opened in Chrome. Checks covered all
+four tabs, automatic sample-to-SQL loading, analysis gating and a rendered
+query tree, the Database sections and disabled Oracle controls, and the
+B01 benchmark form. Benchmark runtime progress was exercised in automated
+tests. Oracle credentials prevented a physical benchmark in this session.
+Browser zoom, pan and SVG export remain available through Plotly. Those
+gestures and export were not exercised in the Chrome check.
+
+All non-UI tracked files match `609f16e`. The protected hash audit covered
+9,054 files and found zero additions, changes or missing files. The
+protected tag and `main` were preserved. The working changes add no
+environment contents or evidence artifacts.
+
 ## PR #20 follow-up
 
 The UI integration builds on merge `fa69274` and uses `609f16e`
@@ -8,18 +70,18 @@ The Database tab now shows eight CRUD procedures per site and distinguishes
 repository PL/SQL from Oracle deployment validity and signatures.
 Site 3's booking procedures operate on its split vertical fragments.
 
-The executable function is `CalculateGlobalRevenue(p_hotel_id IN NUMBER)
+At that delivery, the executable function was `CalculateGlobalRevenue(p_hotel_id IN NUMBER)
 RETURN NUMBER`. It estimates room revenue from `BOOKING_GLOBAL` and
 `STAY_DETAILS_GLOBAL`, excluding cancellations. Hotel 1 is City Hotel
 and hotel 2 is Resort Hotel. The local `CalculateTotalRevenue` function
-has no UI execution action.
+had no UI execution action.
 
 Before invoking the fixed bound SELECT, the UI verifies the deployed
 signature, validity, reviewed source hash, the site-specific global view
 definitions and flags, and the expected private links and physical tables.
 The checks repeat in the invocation's read-only transaction. Deployment
 remains a manual Oracle administration task. See
-[Oracle procedures and global revenue](README.md#oracle-procedures-and-global-revenue).
+[Oracle procedures and revenue](README.md#oracle-procedures-and-revenue).
 
 Sites 2 and 3 both returned PONG from Site 1. Oracle configuration or
 credential environment variables were unavailable. Deployed function

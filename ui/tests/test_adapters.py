@@ -113,6 +113,29 @@ def test_failed_run_and_missing_timing():
     assert integration.comparison_metrics(report)[0]["Reduction (%)"] is None
 
 
+def test_benchmark_reports_progress_before_each_execution_and_stops_on_failure():
+    events = []
+    plans = {"baseline_plan": "base", "optimized_plan": "opt"}
+
+    def execute(mode):
+        events.append(("execute", mode))
+        if mode == "opt":
+            return {"status": "ERROR", "error_code": "NETWORK_ERROR"}
+        return success([1, None, 1], 10)
+
+    report = integration.compare(plans, SimpleNamespace(execute=execute), 2, lambda _: None,
+                                 on_step=lambda label, done: events.append((label, done)))
+    assert events == [
+        ("Running Baseline — repetition 1 of 2", 0), ("execute", "base"),
+        ("Baseline returned — repetition 1 of 2", 1),
+        ("Running Optimized — repetition 1 of 2", 1), ("execute", "opt"),
+        ("Optimized returned — repetition 1 of 2", 2),
+    ]
+    assert report["timings"] == [{"Run": 1, "Baseline": 10, "Optimized": None}]
+    assert report["status"] == "Optimized failed in run 1"
+    assert report["latest"]["baseline"]["rows"] == [[1], [None], [1]]
+
+
 def test_evidence_and_recorded_counts():
     evidence = integration.historical()
     assert [row["Case"] for row in evidence] == ["B01", "B02", "B03"]

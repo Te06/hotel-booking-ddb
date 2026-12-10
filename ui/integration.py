@@ -122,24 +122,31 @@ def preview(result):
     return summary
 
 
-def compare(plans, executor, repetitions, progress):
+def compare(plans, executor, repetitions, progress, *, on_step=lambda *_: None):
     if type(repetitions) is not int or not 1 <= repetitions <= 5:
         raise ValueError("Run between one and five repetitions.")
     latest = {}
     timings = []
+    completed = 0
     for run in range(1, repetitions + 1):
         pair = {}
         for mode in ("baseline", "optimized"):
+            on_step(f"Running {mode.title()} — repetition {run} of {repetitions}", completed)
             result = executor.execute(plans[f"{mode}_plan"])
+            completed += 1
             pair[mode] = result
             latest[mode] = preview(result)
+            on_step(f"{mode.title()} returned — repetition {run} of {repetitions}", completed)
             if result["status"] != "SUCCESS":
                 timings.append(run_timing(run, pair))
-                return {"status": f"{mode.title()} failed in run {run}", "latest": {mode: latest[mode]}, "timings": timings}
+                return {"status": f"{mode.title()} failed in run {run}",
+                        "latest": {name: latest[name] for name in pair}, "timings": timings}
         timings.append(run_timing(run, pair))
+        on_step(f"Comparing results — repetition {run} of {repetitions}", completed)
         if not equivalent(pair["baseline"], pair["optimized"]):
             return {"status": f"Result bags differed in run {run}", "latest": latest, "timings": timings}
         progress(run)
+    on_step("Calculating final metrics", completed)
     return {"status": "SUCCESS", "latest": latest, "timings": timings}
 
 
@@ -151,8 +158,8 @@ def run_timing(run, pair):
 
 
 def comparison_metrics(report):
-    baseline = report["latest"]["baseline"]["metrics"]
-    optimized = report["latest"]["optimized"]["metrics"]
+    baseline = report["latest"]["baseline"].get("metrics", {})
+    optimized = report["latest"]["optimized"].get("metrics", {})
     rows = []
     for key in dict.fromkeys([*baseline, *optimized]):
         values = baseline.get(key), optimized.get(key)
@@ -162,6 +169,16 @@ def comparison_metrics(report):
         reduction = percentage(*values) if all(value is None or isinstance(value, (int, float)) for value in values) else None
         rows.append({"Metric": key, "Baseline": values[0], "Optimized": values[1], "Reduction (%)": reduction})
     return rows
+
+
+def fragment_occurrences(tree):
+    """Identify accesses by alias, physical name and site."""
+    fragments = set()
+    if tree["type"] == "FRAGMENT":
+        fragments.add((tree.get("relation_alias", ""), tree["name"], tree["site_id"]))
+    for child in tree.get("children", []):
+        fragments.update(fragment_occurrences(child))
+    return fragments
 
 
 def historical():
