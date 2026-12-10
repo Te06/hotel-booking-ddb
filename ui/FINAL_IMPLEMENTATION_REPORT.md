@@ -3,6 +3,9 @@
 ## UI refinement
 
 This delivery builds on `4c447e2` and retains the four primary tabs.
+GitHub confirmed publication of implementation commit
+`5a58ab73ae9a7fd7896cb8c250b3b0e0fa4fa7f1` to `origin/feat/ui`.
+The remote `main` and accepted tag matched their pre-push revisions.
 
 | Fix | Delivered behavior |
 | --- | --- |
