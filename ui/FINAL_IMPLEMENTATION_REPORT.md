@@ -6,6 +6,10 @@ This delivery builds on `f0477cf`. The previous executor rolled back each
 write before returning, so a later GET on another Oracle session could
 never find the inserted record.
 
+GitHub confirmed publication of implementation commit
+`09ecc2b345c40d961d15a34f35af06277069b3d2` to `origin/feat/ui`.
+Remote `main` and `v1.0-core-accepted` matched their pre-push revisions.
+
 | Area | Current delivery |
 | --- | --- |
 | Run Procedure | Local reads retain SYS_REFCURSOR handling. Reviewed writes stage a transaction with an explicit pending status. |
