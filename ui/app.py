@@ -258,19 +258,19 @@ def fragmentation_section(config):
 
 def objects_section(config):
     st.subheader("Oracle objects")
-    if config:
-        st.caption("Deployment scripts · Procedures are available for source inspection.")
-        with st.expander("Repository PL/SQL procedures"):
-            st.code(db.deployment_source(config.current_site, "04_create_procedures.sql"), language="sql")
-        with st.expander("Repository global views"):
-            st.code(db.deployment_source(config.current_site, "07_create_global_views.sql"), language="sql")
+    repository_site = st.selectbox("Repository source site", [1, 2, 3],
+                                   index=config.current_site - 1 if config else 0)
+    with st.expander("Repository global views"):
+        st.code(db.deployment_source(repository_site, "07_create_global_views.sql"), language="sql")
     left, right = st.columns(2)
     if left.button("Inspect live Oracle catalog", disabled=config is None):
         st.session_state.pop("catalog", None)
         st.session_state.pop("revenue", None)
+        st.session_state.pop("catalog_error", None)
         try:
             st.session_state.catalog = (timestamp(), db.inspect(config))
         except (OracleConfigError, OracleError, ValueError) as exc:
+            st.session_state.catalog_error = "Oracle catalog could not be verified."
             show_runtime_error(exc)
     if right.button("Verify links and views", disabled=config is None):
         st.session_state.pop("object_checks", None)
@@ -279,41 +279,60 @@ def objects_section(config):
         except (OracleConfigError, OracleError, ValueError) as exc:
             show_runtime_error(exc)
     catalog = {}
+    checked_objects = {}
     if "catalog" in st.session_state:
         when, catalog = st.session_state.catalog
         st.caption(f"Oracle catalog · {when}")
         checked_objects = {(name, kind): status for name, kind, status in catalog["objects"]}
-        expected_objects = ([(name, "PROCEDURE") for name in db.PROCEDURES]
-                            + [(name, "VIEW") for name in db.VIEWS] + [(db.FUNCTION, "FUNCTION")])
+        expected_objects = [(name, "VIEW") for name in db.VIEWS] + [(db.FUNCTION, "FUNCTION")]
         st.dataframe([{"Name": name, "Type": kind, "Status": checked_objects.get((name, kind), "Unavailable")}
                       for name, kind in expected_objects], hide_index=True)
         st.dataframe([{"Database link": f"SITE{site}_LINK",
                        "Catalog status": "Present" if site in catalog["links"] else "Unavailable"}
                       for site in (1, 2, 3) if site != config.current_site], hide_index=True)
-        for name, (source, arguments) in catalog["procedures"].items():
-            with st.expander(name):
-                st.dataframe(pd.DataFrame(arguments, columns=["Position", "Parameter", "Mode", "Type"]), hide_index=True)
-                st.code(source, language="sql")
+    st.markdown("**CRUD procedures**")
+    procedures = db.repository_procedures(repository_site)
+    name = st.selectbox("Procedure", list(procedures))
+    st.write(db.PROCEDURES[name])
+    st.caption(f"Repository source · Site {repository_site}")
+    st.code(procedures[name], language="sql")
+    if catalog:
+        status = checked_objects.get((name.upper(), "PROCEDURE"), "Missing")
+        st.caption(f"Oracle deployment · Site {config.current_site} · {status}")
+        arguments = catalog["procedures"].get(name.upper())
+        if arguments:
+            st.dataframe(pd.DataFrame(arguments, columns=["Position", "Parameter", "Mode", "Type"]), hide_index=True)
+    else:
+        st.caption("Oracle procedure deployment has not been verified.")
     if "object_checks" in st.session_state:
         when, checks = st.session_state.object_checks
         st.caption(f"Read-only object verification · {when}")
         st.dataframe(checks, hide_index=True)
-    with st.expander("Calculate Total Revenue", expanded=True):
-        if catalog.get("function_source"):
-            st.code(catalog["function_source"], language="sql")
-            st.code(db.INVOCATION, language="sql")
-        if not catalog.get("function_ready"):
-            st.info("Revenue function pending or unavailable. Execution requires reviewed official source and signature.")
-        if st.button("Run Function", disabled=not (config and catalog.get("function_ready"))):
+    with st.expander("Calculate Global Revenue", expanded=True):
+        st.caption(f"Official repository PL/SQL · Site {repository_site}")
+        st.code("CREATE OR REPLACE " + db.repository_function(repository_site), language="sql")
+        hotel_id = st.selectbox("Hotel", list(db.HOTELS), format_func=lambda hotel: f"{hotel} · {db.HOTELS[hotel]}")
+        st.code(db.INVOCATION, language="sql")
+        issue = (catalog.get("function_issue") if catalog else
+                 st.session_state.get("catalog_error", "Oracle deployment has not been verified."))
+        if issue:
+            st.info(issue)
+            st.caption("Have the site operator verify the database links and deploy the official views and function "
+                       "in Oracle tools if required. Then select Inspect live Oracle catalog.")
+        else:
+            st.success("Deployed function, signature, views and linked tables verified.")
+        if st.button("Run Function", disabled=not (config and catalog and issue is None)):
             st.session_state.pop("revenue", None)
             try:
-                st.session_state.revenue = (timestamp(), db.run_revenue(config))
+                st.session_state.revenue = (hotel_id, timestamp(), db.run_revenue(config, hotel_id))
             except (OracleConfigError, OracleError, ValueError) as exc:
-                show_runtime_error(exc)
-        if "revenue" in st.session_state:
-            when, value = st.session_state.revenue
+                catalog["function_issue"] = (str(exc) if isinstance(exc, db.RevenueUnavailable)
+                                             else "Oracle could not complete the verified read-only call.")
+                st.rerun()
+        if "revenue" in st.session_state and st.session_state.revenue[0] == hotel_id:
+            _, when, value = st.session_state.revenue
             st.success(f"Function completed · {when}")
-            st.text(f"Total revenue · {value}")
+            st.text(f"Estimated room revenue · {value}")
 
 
 def live_comparison(report):
@@ -438,7 +457,7 @@ def main():
         config = None
     # Keep results tied to the configuration that produced them.
     if st.session_state.get("config_snapshot") != config:
-        for key in ("analysis", "query_execution", "catalog", "checks", "local_counts",
+        for key in ("analysis", "query_execution", "catalog", "catalog_error", "checks", "local_counts",
                     "object_checks", "revenue", "dist_run", "live_run"):
             st.session_state.pop(key, None)
         st.session_state.config_snapshot = config

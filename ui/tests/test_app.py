@@ -1,6 +1,7 @@
 from streamlit.testing.v1 import AppTest
 
-from ui import integration
+from src.db_connector.oracle_config import OracleConfigError
+from ui import database, integration
 
 
 def get(elements, label):
@@ -44,3 +45,42 @@ def test_analyze_execute_and_render(monkeypatch):
     get(view.button, "Analyze Query").click().run()
     assert not view.exception
     assert any("Query rejected" in item.value for item in view.error)
+
+
+def test_database_revenue_stays_disabled_when_oracle_is_unavailable(monkeypatch):
+    monkeypatch.setenv("DDB_UI_SITE_CONFIG", "config/sites.example.json")
+
+    def unavailable(config):
+        raise OracleConfigError("private configuration details")
+
+    monkeypatch.setattr(database, "inspect", unavailable)
+    view = app()
+    get(view.button, "Inspect live Oracle catalog").click().run()
+    assert not view.exception
+    assert get(view.button, "Run Function").disabled
+    assert "DeleteStayDetails" in get(view.selectbox, "Procedure").options
+    assert any("credential" in item.value for item in view.error)
+    assert not any("private configuration" in item.value for item in view.error)
+
+
+def test_verified_revenue_shows_selected_hotel_result(monkeypatch):
+    monkeypatch.setenv("DDB_UI_SITE_CONFIG", "config/sites.example.json")
+    monkeypatch.setattr(database, "inspect", lambda config: {
+        "objects": [], "links": [], "procedures": {}, "function_issue": None
+    })
+    hotels = []
+
+    def invoke(config, hotel_id):
+        hotels.append(hotel_id)
+        return 35
+
+    monkeypatch.setattr(database, "run_revenue", invoke)
+    view = app()
+    get(view.button, "Inspect live Oracle catalog").click().run()
+    get(view.selectbox, "Hotel").set_value(2).run()
+    get(view.button, "Run Function").click().run()
+    assert not view.exception
+    assert hotels == [2]
+    assert any("Estimated room revenue" in item.value for item in view.text)
+    get(view.selectbox, "Hotel").set_value(1).run()
+    assert not any("Estimated room revenue" in item.value for item in view.text)

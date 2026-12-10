@@ -121,20 +121,3 @@ def test_evidence_and_recorded_counts():
     assert counts[1, "HOTEL"] == 2
     assert counts[2, "BOOKING_2"] == 38399
     assert counts[3, "BOOKING_3A"] == counts[3, "BOOKING_3B"] == 32401
-
-
-def test_pending_function_does_not_invoke(monkeypatch):
-    statements = []
-
-    class Cursor:
-        def execute(self, sql, binds):
-            statements.append(sql)
-
-        def fetchall(self):
-            return []
-
-    monkeypatch.setattr(database, "oracle_read", lambda config, action: action(Cursor()))
-    assert not database.function_ready("FUNCTION example", [(0, None, "OUT", "NUMBER")], "VALID")
-    with pytest.raises(database.RevenueUnavailable, match="not verified"):
-        database.run_revenue(None)
-    assert database.INVOCATION not in statements

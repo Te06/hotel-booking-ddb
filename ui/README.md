@@ -66,5 +66,26 @@ FT08 is committed historical evidence. It reports median time and last-run
 traffic for B01–B03. The archive lacks individual timings and the exact
 executed revision. The UI reads the numeric tables in place.
 
+## Oracle procedures and global revenue
+
+The Database tab shows eight site-specific procedures for inspecting booking
+and stay details CRUD. Select a repository source site to inspect its PL/SQL.
+Live catalog inspection reports validity and signatures for the coordinator's
+deployed procedures. Procedure views are for inspection.
+
+`CalculateGlobalRevenue(p_hotel_id IN NUMBER) RETURN NUMBER` estimates room
+revenue across the global booking and stay-details views, excluding canceled
+bookings. The selector offers City Hotel (1) and Resort Hotel (2).
+`CalculateTotalRevenue` calculates local revenue and has no dashboard action.
+
+Have the site operator configure the official database links and deploy the
+site's global views and function from `07_create_global_views.sql` and
+`09_create_global_function.sql` in Oracle tools. Select **Inspect live Oracle
+catalog** before **Run Function**. The app checks the deployed source,
+signature, validity, view definitions and linked physical tables and
+repeats verification inside the read-only call. Unverified deployments
+leave the button disabled. The dashboard displays the upstream source
+while Oracle is unavailable.
+
 See [DEMO_GUIDE.md](DEMO_GUIDE.md) and
 [FINAL_IMPLEMENTATION_REPORT.md](FINAL_IMPLEMENTATION_REPORT.md).

@@ -25,12 +25,15 @@ global relations and physical fragment allocations.
    horizontal and vertical split, and derived horizontal allocation.
 3. Compare recorded import counts with the current site's live counts.
    BOOKING_3A and BOOKING_3B each store the Site 3 booking keys.
-4. Open repository procedure and view source. Request the Oracle catalog
-   and verify links and views with the fixed SELECT checks.
-5. Open Calculate Total Revenue. A deployed candidate shows its source when
-   accessible. Run Function becomes available only after the official source
-   and signature clear the verification gate. Use Oracle tools outside the
-   dashboard for any write demonstrations.
+4. Select a repository source site and inspect the eight booking and stay
+   details CRUD procedures. Compare UpdateBooking on Sites 2 and 3 to see
+   how Site 3 updates both vertical fragments. Request the Oracle catalog
+   for the coordinator's deployed procedure signatures and validity.
+5. Open **Calculate Global Revenue**, review the official source and fixed
+   invocation, and select City Hotel (1) or Resort Hotel (2). After the
+   catalog verifies the deployed function, views and linked tables,
+   **Run Function** displays the estimated room revenue. Use Oracle tools
+   outside the dashboard for deployment or write demonstrations.
 
 ## Nguyen · Site 3
 

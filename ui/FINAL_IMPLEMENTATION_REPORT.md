@@ -1,5 +1,42 @@
 # Final implementation report
 
+## PR #20 follow-up
+
+The UI integration builds on merge `fa69274` and uses `609f16e`
+as the protection reference for tracked files outside `ui/`.
+The Database tab now shows eight CRUD procedures per site and distinguishes
+repository PL/SQL from Oracle deployment validity and signatures.
+Site 3's booking procedures operate on its split vertical fragments.
+
+The executable function is `CalculateGlobalRevenue(p_hotel_id IN NUMBER)
+RETURN NUMBER`. It estimates room revenue from `BOOKING_GLOBAL` and
+`STAY_DETAILS_GLOBAL`, excluding cancellations. Hotel 1 is City Hotel
+and hotel 2 is Resort Hotel. The local `CalculateTotalRevenue` function
+has no UI execution action.
+
+Before invoking the fixed bound SELECT, the UI verifies the deployed
+signature, validity, reviewed source hash, the site-specific global view
+definitions and flags, and the expected private links and physical tables.
+The checks repeat in the invocation's read-only transaction. Deployment
+remains a manual Oracle administration task. See
+[Oracle procedures and global revenue](README.md#oracle-procedures-and-global-revenue).
+
+Sites 2 and 3 both returned PONG from Site 1. Oracle configuration or
+credential environment variables were unavailable. Deployed function
+verification and both live hotel calls remain unverified. The dashboard
+shows the reviewed repository source and keeps execution disabled until
+the live checks pass. No database deployment or data writes were
+performed. The CRUD verification scripts were inspected without running them.
+
+The final Python 3.11.9 run passed 989 tests in 38.96 seconds, including
+42 UI tests and 947 core regressions. There were zero failures and zero
+skips in that run. The 9 Oracle integration tests were excluded because
+Oracle was unavailable. The protected hash audit found zero changes,
+missing files, or additions across 9,054 files. All non-UI tracked paths
+matched `609f16e`, and all previous files remain present.
+
+## Original dashboard delivery
+
 ## Delivery
 
 The four-tab dashboard is implemented on `feat/ui`. The implementation and
@@ -55,14 +92,9 @@ The live benchmark runs baseline first in each pair, which can introduce
 cache-order effects. It checks full duplicate multiplicity before
 declaring result equivalence.
 
-The repository supplied no official total revenue function. Oracle metadata
-was unavailable in this session. The dashboard looks for a standalone
-`CALCULATE_TOTAL_REVENUE` and currently disables execution. Nguyen should
-provide the official deployed name, signature, source and dependencies.
-Review them for read-only behavior, including indirect calls and autonomous
-transactions. Confirm deployment and privileges, update the fixed invocation
-if the signature differs, and pin the reviewed source hash before the first
-live call. Verified-key vertical elimination likewise remains disabled
+The original dashboard shipped before the official revenue function was
+available. The PR #20 follow-up above records its integration and current
+verification status. Verified-key vertical elimination remains disabled
 pending key verification.
 
 ## Integrity and safety
