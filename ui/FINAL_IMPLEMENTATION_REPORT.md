@@ -4,9 +4,11 @@
 
 The four-tab dashboard is implemented on `feat/ui`. The implementation and
 tests are in commit `874fbb23dfb77b8200b889773d40b50fb7973b15`.
-The handover commit follows it. Use `git log --oneline v1.0-core-accepted..feat/ui`
-for the local commit list. At report authoring, publication to
-`origin/feat/ui` was pending the handover commit and final ref check.
+The handover is in commit `f201187401575c7e04c0d3e7ea7f4b2add54cd2b`.
+GitHub accepted the push and reported that commit for `origin/feat/ui`.
+The protected remote tag matched its original object. Only the remote
+`feat/ui` branch was targeted by the push. Use
+`git log --oneline v1.0-core-accepted..feat/ui` for the commit list.
 
 | Area | Delivered |
 | --- | --- |
