@@ -6,14 +6,14 @@ These files collect the deployed SQL definitions relevant to the database design
 
 | Site | Stored procedures | Functions | Views | Triggers | Private Database Links | Physical tables |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Site 1 | 8 | 2 | 5 | 0 | 2 | 3 |
-| Site 2 | 8 | 2 | 5 | 0 | 2 | 3 |
-| Site 3 | 8 | 2 | 5 | 0 | 2 | 4 |
-| **Total** | **24** | **6** | **15** | **0** | **6** | **10** |
+| Site 1 | 8 | 2 | 5 | 1 | 2 | 4 |
+| Site 2 | 8 | 2 | 5 | 1 | 2 | 4 |
+| Site 3 | 8 | 2 | 5 | 2 | 2 | 5 |
+| **Total** | **24** | **6** | **15** | **4** | **6** | **13** |
 
 Each site's five views are `HOTEL_GLOBAL`, `BOOKING_GLOBAL`, `STAY_DETAILS_GLOBAL`, `BOOKING_VERTICAL_VIEW`, and `BOOKING_HORIZONTAL_VIEW`. The two functions are `CalculateTotalRevenue` and `CalculateGlobalRevenue`.
 
-No `CREATE TRIGGER` definition was found in the current SQL source or its relevant documentation/history, so no trigger was added.
+Four booking audit triggers are included: one at Sites 1 and 2, two at Site 3. Each site also has a local `BOOKING_AUDIT` table; physical table counts include these three new tables (10 business tables + 3 audit tables). See [audit deployment and verification](../docs/database_audit_triggers.md). These new definitions have not been deployed or verified against live Oracle as part of this change.
 
 ## Files and source provenance
 
@@ -38,6 +38,9 @@ Each consolidated file is ordered as follows:
 5. Create `HOTEL_GLOBAL`, `BOOKING_GLOBAL`, and `STAY_DETAILS_GLOBAL`.
 6. Create `BOOKING_HORIZONTAL_VIEW`.
 7. Create `CalculateGlobalRevenue`, which depends on the global views.
+8. Create the local `BOOKING_AUDIT` table and booking triggers from `database/sql/siteN/12_create_audit_triggers.sql`. The schema needs `CREATE TRIGGER`; see the audit guide for upgrading an existing user. Run this section once, after data import for a new installation.
+
+For an existing database, deploy only `12_create_audit_triggers.sql`; do not rerun the consolidated file. Each consolidated audit section is an exact copy of that site's deployment script.
 
 The link definitions require `CREATE DATABASE LINK` and reachable remote Oracle services. The link account is `HOTEL_DDB`, matching the existing project scripts. Configure the six links across the three sites before expecting cross-site views to return data.
 
